@@ -86,6 +86,8 @@ input[type="color"]{-webkit-appearance:none;border:none;width:30px;height:20px;c
 /* ================= 4. 摄像头 ================= */
 #webcam-wrapper{position:absolute;bottom:14px;right:14px;width:156px;height:117px;border:1px solid rgba(224,169,109,.42);border-radius:6px;box-shadow:0 0 22px rgba(0,0,0,.9);overflow:hidden;z-index:20;pointer-events:auto;background:#000;transition:opacity .4s,transform .4s}
 #webcam-wrapper.camera-hidden{opacity:0;pointer-events:none;transform:translateY(10px)}
+/* 视频不能 display:none：部分内核（iOS Safari、部分安卓 WebView）会停止解码，导致检测不到任何一帧 */
+#webcam-video{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1}
 #webcam-canvas{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
 #cam-status{position:absolute;bottom:5px;right:5px;width:6px;height:6px;background:#550008;border-radius:50%;box-shadow:0 0 4px #ff2038;z-index:30;transition:.2s}
 #cam-status.active{background:#38e07a;box-shadow:0 0 6px #38e07a}
@@ -229,7 +231,7 @@ input[type="color"]{-webkit-appearance:none;border:none;width:30px;height:20px;c
     <div id="cam-msg">摄像头未启动</div>
     <button id="cam-retry" class="cam-retry">重试</button>
   </div>
-  <video id="webcam-video" autoplay playsinline muted style="display:none"></video>
+  <video id="webcam-video" autoplay playsinline muted></video>
   <div id="delete-manager" class="hidden">
     <div class="manager-title">照片库管理</div>
     <div id="photo-grid"></div>
@@ -1098,7 +1100,19 @@ function renderWebcamPreview() {
   draw();
 }
 let lastDetect = 0, lastVideoTime = -1;
-window.__handDebug = { frames: 0, hands: 0, t: 0 };
+let fpsSamples = [], lastStatusAt = 0, lastHandAt = 0, detErr = null;
+window.__handDebug = { frames: 0, hands: 0, t: 0, fps: 0 };
+function updateHandStatus(now) {
+  const msg = document.getElementById('cam-msg');
+  if (!msg) return;
+  const v = videoElement;
+  if (!v || v.readyState < 2) { msg.style.color = '#ffcc00'; msg.innerText = '画面未就绪…'; return; }
+  if (detErr) { msg.style.color = '#ff9a9a'; msg.innerText = '识别出错：' + String(detErr.message || detErr).slice(0, 24); return; }
+  const fps = window.__handDebug.fps;
+  if (fps < 1) { msg.style.color = '#ffcc00'; msg.innerText = '检测未启动…'; return; }
+  if (now - lastHandAt < 800) { msg.style.color = '#8bf0b0'; msg.innerText = '✓ 已识别到手 · ' + fps + 'fps'; }
+  else { msg.style.color = '#f0c9a4'; msg.innerText = '没看到手 · ' + fps + 'fps'; }
+}
 async function predictWebcam() {
   if (videoElement && handLandmarker && videoElement.readyState >= 2 && videoElement.currentTime !== lastVideoTime) {
     const now = performance.now();
@@ -1111,10 +1125,19 @@ async function predictWebcam() {
         window.__handDebug.frames++;
         window.__handDebug.hands = r.landmarks ? r.landmarks.length : 0;
         window.__handDebug.t = Math.round(now);
+        detErr = null;
+        if (r.landmarks && r.landmarks.length) lastHandAt = now;
+        fpsSamples.push(now);
+        if (fpsSamples.length > 16) fpsSamples.shift();
+        if (fpsSamples.length > 2) {
+          window.__handDebug.fps = Math.round((fpsSamples.length - 1) * 1000 / (now - fpsSamples[0]));
+        }
         document.getElementById('cam-status').classList.toggle('active', r.landmarks.length > 0);
-      } catch (e) { console.warn(e); }
+      } catch (e) { detErr = e; console.warn(e); }
     }
   }
+  const now2 = performance.now();
+  if (now2 - lastStatusAt > 700) { lastStatusAt = now2; updateHandStatus(now2); }
   requestAnimationFrame(predictWebcam);
 }
 function processGestures(r) {
@@ -1131,48 +1154,71 @@ function processGestures(r) {
   else if (open < 0.2) setMode('HEART');
 }
 let gestureInit = false;
-const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+/* 模型源按顺序尝试：本站自托管 → jsDelivr → Google。
+   原来只走 storage.googleapis.com，国内网络经常 SSL 中断/卡住，
+   表现为相机秒开、模型进度停在个位数再也没下文。 */
+const MODEL_HOSTS = [
+  './hand_landmarker.task',
+  'https://cdn.jsdelivr.net/gh/shuai331/heart-particle@main/hand_landmarker.task',
+  'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+];
+const MODEL_URL = MODEL_HOSTS[0];
 const withTimeout = (p, ms, label) => Promise.race([
   p,
   new Promise((_, rej) => setTimeout(() => rej(new Error(label + ' 超时')), ms))
 ]);
+
+function downloadWithProgress(url, onProgress, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} reject(new Error('连接超时')); }, timeoutMs);
+    fetch(url, { signal: ctrl.signal, cache: 'force-cache' })
+      .then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const total = parseInt(res.headers.get('content-length') || '0', 10);
+        if (!res.body || !res.body.getReader) return res.blob();
+        const reader = res.body.getReader();
+        const chunks = []; let got = 0;
+        const pump = () => reader.read().then(({ done, value }) => {
+          if (done) return new Blob(chunks, { type: 'application/octet-stream' });
+          got += value.length; chunks.push(value);
+          if (onProgress && total) onProgress(got / total);
+          return pump();
+        });
+        return pump();
+      })
+      .then(blob => { clearTimeout(timer); resolve(blob); })
+      .catch(err => { clearTimeout(timer); reject(err); });
+  });
+}
 
 /* 自己下载模型：能报进度，并把字节交给 Cache Storage 复用。
    直接让 MediaPipe 拉远程 URL 会慢十倍（实测 48.8s vs 5.3s）。 */
 async function fetchModelBlob(onProgress) {
   let cache = null;
   try { cache = await caches.open('heart-hand-model-v1'); } catch (e) {}
-  const key = MODEL_URL;
   if (cache) {
     try {
-      const hit = await cache.match(key);
+      const hit = await cache.match(MODEL_URL);
       if (hit) { onProgress && onProgress(1); return await hit.blob(); }
     } catch (e) {}
   }
-  const res = await fetch(MODEL_URL);
-  if (!res.ok) throw new Error('模型下载失败 HTTP ' + res.status);
-  const total = parseInt(res.headers.get('content-length') || '0', 10);
-  let blob;
-  if (res.body && res.body.getReader) {
-    const reader = res.body.getReader();
-    const chunks = [];
-    let got = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      got += value.length;
-      chunks.push(value);
-      if (onProgress && total) onProgress(got / total);
-    }
-    blob = new Blob(chunks, { type: 'application/octet-stream' });
-  } else {
-    blob = await res.blob();
-    onProgress && onProgress(1);
+  let lastErr = null;
+  for (let i = 0; i < MODEL_HOSTS.length; i++) {
+    try {
+      const blob = await downloadWithProgress(
+        MODEL_HOSTS[i],
+        p => { if (onProgress) onProgress((i + p) / MODEL_HOSTS.length); },
+        45000
+      );
+      if (blob && blob.size > 1000000) {
+        if (cache) { try { await cache.put(MODEL_URL, new Response(blob)); } catch (e) {} }
+        return blob;
+      }
+      lastErr = new Error('文件不完整');
+    } catch (e) { lastErr = e; }
   }
-  if (cache) {
-    try { await cache.put(key, new Response(blob)); } catch (e) {}
-  }
-  return blob;
+  throw lastErr || new Error('模型下载失败');
 }
 
 window.toggleGesture = async () => {
@@ -1203,26 +1249,31 @@ window.toggleGesture = async () => {
 
     const blob = await withTimeout(fetchModelBlob(r => {
       if (btn) btn.innerText = '✋ 模型 ' + Math.round(r * 100) + '%';
-    }), 90000, '模型下载');
+    }), 120000, '模型下载');
     blobUrl = URL.createObjectURL(blob);
     if (btn) btn.innerText = '✋ 模型编译…';
 
-    const opts = path => ({ baseOptions: { modelAssetPath: path, delegate: 'CPU' }, runningMode: 'VIDEO', numHands: 1 });
+    const opts = (path, delegate) => ({ baseOptions: { modelAssetPath: path, delegate }, runningMode: 'VIDEO', numHands: 1 });
     // CPU 优先：兼容性最好；GPU 只在 CPU 失败时兜底
-    try { handLandmarker = await withTimeout(HandLandmarker.createFromOptions(fileset, opts(blobUrl)), 60000, '模型初始化'); }
+    try { handLandmarker = await withTimeout(HandLandmarker.createFromOptions(fileset, opts(blobUrl, 'CPU')), 60000, '模型初始化'); }
     catch (e1) {
-      handLandmarker = await withTimeout(HandLandmarker.createFromOptions(fileset, opts(MODEL_URL)), 120000, '模型初始化(GPU)');
+      console.warn('CPU delegate 失败，改用 GPU 兜底', e1);
+      handLandmarker = await withTimeout(HandLandmarker.createFromOptions(fileset, opts(blobUrl, 'GPU')), 60000, '模型初始化(GPU)');
     }
     if (btn) btn.innerText = '✋ 手势已开';
     setCamState('live', '把手放进画面 20-30cm');
     predictWebcam();
+    // 看门狗：相机开着却一帧都没检测过，说明这个内核不给隐藏 video 解码
+    setTimeout(() => {
+      if (window.__handDebug.frames === 0) setCamState('error', '画面没有帧，请用 Chrome/Edge 打开');
+    }, 6000);
   } catch (e) {
     console.warn('gesture init failed', e);
     gestureInit = false;
     if (btn) btn.innerText = '✋ 重试手势';
     setCamState('error', (e && e.message) ? e.message : '手势模型加载失败');
   } finally {
-    if (blobUrl) setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }, 5000);
+    if (blobUrl) setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }, 30000);
   }
 };
 document.getElementById('cam-retry').addEventListener('click', () => {
