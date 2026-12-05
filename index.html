@@ -1,0 +1,1164 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#060406"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="format-detection" content="telephone=no"><title>心动 · Heartbeat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Great+Vibes&family=Monoton&family=Abril+Fatface&family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%92%97%3C/text%3E%3C/svg%3E">
+<style>
+/* ================= 1. 基础 ================= */
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%}
+body{margin:0;overflow:hidden;background:#060406;font-family:'Microsoft YaHei','Songti SC',serif;-webkit-font-smoothing:antialiased}
+#canvas-container{position:absolute;inset:0;z-index:1}
+:root{
+  --glass-bg:rgba(22,14,19,0.74);
+  --glass-border:rgba(255,255,255,0.08);
+  --glass-highlight:rgba(255,255,255,0.15);
+  --accent:#e0a96d;
+  --accent-hi:#ffd9a8;
+  --accent-red:#ff5470;
+  --text-main:#fff;
+  --text-sub:#b3a9ae;
+  --panel-width:212px;
+  --ui-scale:1;
+}
+:fullscreen{--ui-scale:1.0}
+
+/* ================= 2. 玻璃面板 ================= */
+.glass-panel{
+  background:var(--glass-bg);
+  backdrop-filter:blur(40px) saturate(170%);
+  -webkit-backdrop-filter:blur(40px) saturate(170%);
+  border-radius:16px;border:1px solid var(--glass-border);
+  box-shadow:0 20px 50px rgba(0,0,0,.65),inset .5px .5px 0 var(--glass-highlight),inset -.5px -.5px 0 rgba(0,0,0,.55);
+  overflow:hidden;
+}
+#left-sidebar,.bottom-left-panel{transition:transform .4s cubic-bezier(.4,0,.2,1),opacity .4s cubic-bezier(.4,0,.2,1)}
+.panel-hidden{transform:translateX(calc(-1 * var(--panel-width) - 50px)) scale(var(--ui-scale))!important;opacity:0!important;pointer-events:none!important}
+.hidden{display:none!important}
+#left-sidebar{position:absolute;top:14px;left:14px;width:var(--panel-width);height:calc(100vh - 28px);display:flex;flex-direction:column;gap:8px;z-index:20;pointer-events:none;transform:scale(var(--ui-scale));transform-origin:top left}
+.scroll-content{flex:1 1 auto;min-height:0;overflow-y:auto;pointer-events:auto;padding:2px 10px 2px 0;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;scrollbar-color:rgba(224,169,109,.4) transparent}
+.scroll-content::-webkit-scrollbar{width:3px}
+.scroll-content::-webkit-scrollbar-thumb{background:rgba(224,169,109,.4);border-radius:2px}
+.top-left-panel{flex:0 0 auto}
+.row-tight{display:flex;gap:6px;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1px 9px}
+.grid2 .control-label{display:block;font-size:9.5px;line-height:1.3}
+.direction-pad{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:3px}
+.dir-btn{height:24px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(224,169,109,.22);border-radius:4px;color:var(--accent);font-size:11px;cursor:pointer;background:rgba(255,255,255,.02);user-select:none;transition:.2s}
+.dir-btn:hover{background:rgba(224,169,109,.16);color:#fff;border-color:var(--accent-hi)}
+.scroll-content::-webkit-scrollbar{display:none}
+.bottom-left-panel{position:relative;pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:5px;width:100%;padding:10px;flex:0 0 auto;transform:scale(var(--ui-scale));transform-origin:bottom left;margin-top:2px}
+.bottom-left-panel .ui-title-main{grid-column:span 2;font-size:11px;margin-bottom:4px}
+.elegant-btn{background:rgba(255,255,255,.03);border:1px solid rgba(224,169,109,.3);color:var(--accent);padding:5px 0;cursor:pointer;text-transform:uppercase;font-size:10px;letter-spacing:.5px;transition:all .3s ease;display:flex;align-items:center;justify-content:center;border-radius:4px;position:relative;overflow:hidden;font-family:inherit;text-decoration:none;width:100%;min-height:26px}
+.elegant-btn:hover{background:rgba(224,169,109,.12);border-color:var(--accent-hi);color:#fff;box-shadow:0 0 15px rgba(224,169,109,.35);text-shadow:0 0 5px rgba(255,255,255,.8)}
+.elegant-btn:active{transform:scale(.98)}
+.btn-red{border-color:#8a4249;color:#f0a3ad}
+.btn-red:hover{background:#52222a;box-shadow:0 0 15px rgba(255,80,100,.3)}
+.elegant-btn input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.ui-title-main{font-family:'SimSun','Songti SC',serif;font-size:14px;font-weight:bold;color:#ffe3c0;text-shadow:0 0 10px rgba(224,169,109,.35);border-bottom:1px solid rgba(224,169,109,.2);padding-bottom:4px;margin-bottom:6px;letter-spacing:2px;text-align:center}
+.ui-title-sub{font-size:10.5px;color:var(--text-sub);margin:5px 0 2px;letter-spacing:1px;font-weight:700}
+.control-row{display:flex;flex-direction:column;gap:1px;margin-bottom:3px}
+.control-label{color:#a99ea4;font-size:10px;font-weight:700}
+.particle-scroll-container{max-height:100px;overflow-y:auto;padding-right:4px;margin-right:-4px;border-left:2px solid rgba(224,169,109,.1);padding-left:6px}
+.particle-scroll-container::-webkit-scrollbar{width:3px}
+.particle-scroll-container::-webkit-scrollbar-track{background:rgba(255,255,255,.02);border-radius:2px}
+.particle-scroll-container::-webkit-scrollbar-thumb{background:rgba(224,169,109,.4);border-radius:2px}
+
+input[type=range]{-webkit-appearance:none;width:100%;background:transparent;margin:4px 0}
+input[type=range]:focus{outline:none}
+input[type=range]::-webkit-slider-runnable-track{width:100%;height:1px;cursor:pointer;background:rgba(255,255,255,.2);border-radius:1px}
+input[type=range]::-webkit-slider-thumb{height:9px;width:9px;border-radius:50%;background:var(--accent);cursor:pointer;-webkit-appearance:none;margin-top:-4px;box-shadow:0 0 5px rgba(224,169,109,.8);border:1px solid #000;transition:transform .1s}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.35);background:#fff}
+.input-glass{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);color:#e7b98a;padding:3px;font-size:10px;outline:none;transition:.3s;border-radius:2px;width:100%;text-align:center;height:24px;font-family:inherit}
+.input-glass:focus{border-color:var(--accent);background:rgba(0,0,0,.62)}
+select.input-glass{cursor:pointer}
+select.input-glass option{background:#000;color:var(--accent)}
+input[type="color"]{-webkit-appearance:none;border:none;width:30px;height:20px;cursor:pointer;padding:0;background:none}
+
+/* ================= 3. 标题 / 状态 ================= */
+#ui-layer{position:absolute;inset:0;z-index:10;pointer-events:none}
+#title-container{position:absolute;top:7%;left:50%;transform:translateX(-50%);text-align:center;pointer-events:auto;cursor:move;z-index:50;user-select:none;padding:8px;transition:opacity .45s ease}
+#title-container.title-dim{opacity:0.06;pointer-events:none}
+.title-line{margin:0;transition:all .2s ease;white-space:nowrap;color:#ffe0c2;text-shadow:0 0 34px rgba(255,120,140,.35);line-height:1.15}
+#top-right-controls{position:absolute;top:14px;right:14px;pointer-events:auto;display:flex;flex-direction:column;gap:8px;align-items:flex-end;z-index:50}
+#top-right-controls .elegant-btn{width:auto;padding:6px 12px}
+#gesture-hint{position:absolute;bottom:12px;width:100%;text-align:center;color:rgba(224,169,109,.72);font-size:10px;pointer-events:none;text-shadow:0 0 6px #000;z-index:5;letter-spacing:1px}
+
+/* ================= 4. 摄像头 ================= */
+#webcam-wrapper{position:absolute;bottom:14px;right:14px;width:156px;height:117px;border:1px solid rgba(224,169,109,.42);border-radius:6px;box-shadow:0 0 22px rgba(0,0,0,.9);overflow:hidden;z-index:20;pointer-events:auto;background:#000;transition:opacity .4s,transform .4s}
+#webcam-wrapper.camera-hidden{opacity:0;pointer-events:none;transform:translateY(10px)}
+#webcam-canvas{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
+#cam-status{position:absolute;bottom:5px;right:5px;width:6px;height:6px;background:#550008;border-radius:50%;box-shadow:0 0 4px #ff2038;z-index:30;transition:.2s}
+#cam-status.active{background:#38e07a;box-shadow:0 0 6px #38e07a}
+#cam-msg{position:absolute;left:0;right:0;bottom:0;padding:2px 4px;font-size:9px;line-height:1.25;color:#f0c9a4;background:linear-gradient(transparent,rgba(0,0,0,.85));text-align:center;pointer-events:none}
+.cam-retry{position:absolute;top:3px;left:3px;display:none;padding:2px 7px;font-size:10px;color:#1a0d10;background:var(--accent);border:none;border-radius:3px;cursor:pointer;z-index:31;font-family:inherit}
+.cam-retry.show{display:block}
+
+/* ================= 5. 照片库 ================= */
+#delete-manager{position:absolute;inset:0;background:rgba(0,0,0,.86);z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;backdrop-filter:blur(10px)}
+#photo-grid{display:flex;flex-wrap:wrap;gap:14px;width:70%;height:58%;overflow-y:auto;justify-content:center;padding:20px;border:1px solid rgba(224,169,109,.28);margin:18px 0;background:rgba(0,0,0,.5);border-radius:8px}
+.photo-item{width:80px;height:80px;position:relative;border:1px solid var(--accent);transition:.2s;cursor:pointer}
+.photo-item:hover{transform:scale(1.08);border-color:#fff;box-shadow:0 0 15px rgba(224,169,109,.45)}
+.photo-thumb{width:100%;height:100%;object-fit:cover}
+.delete-x{position:absolute;top:-8px;right:-8px;width:20px;height:20px;background:#a01828;color:#fff;border-radius:50%;text-align:center;line-height:18px;font-size:12px;cursor:pointer;font-weight:bold;border:1px solid #fff}
+.manager-title{color:var(--accent);font-size:19px;letter-spacing:3px}
+.manager-actions{display:flex;gap:12px}
+.manager-actions .elegant-btn{width:auto;padding:8px 22px}
+
+/* ================= 6. 加载页 ================= */
+#loader{position:absolute;inset:0;background:#060406;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .5s ease-out}
+.spinner{width:48px;height:48px;border:1px solid rgba(224,169,109,.12);border-top:2px solid var(--accent);border-radius:50%;animation:spin 1s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader-text{color:var(--accent);font-size:12px;letter-spacing:4px;margin-top:24px;font-family:'Cinzel',serif;opacity:.85}
+
+/* ================= 7. 移动端 ================= */
+#mobile-bar{display:none}
+@media (max-width:760px),(hover:none) and (pointer:coarse){
+  :root{--ui-scale:1}
+  html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+  body{-webkit-user-select:none;user-select:none}
+  #canvas-container{height:100dvh;touch-action:none}
+  #title-container{top:9%;padding:6px}
+  .title-line{white-space:normal}
+  #top-right-controls{top:calc(6px + env(safe-area-inset-top));right:6px;gap:6px}
+  #top-right-controls .elegant-btn{font-size:11px;min-height:34px;padding:4px 10px}
+  #left-sidebar{position:fixed;display:block;left:6px;right:6px;bottom:calc(74px + env(safe-area-inset-bottom));top:auto;width:auto;height:auto;max-height:62dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;transform:none;transform-origin:bottom center;pointer-events:auto;padding:8px;border-radius:16px;background:rgba(12,8,11,.95);border:1px solid rgba(255,255,255,.1);box-shadow:0 12px 40px rgba(0,0,0,.75);backdrop-filter:blur(16px);transition:transform .35s cubic-bezier(.4,0,.2,1),opacity .35s;z-index:40}
+  #left-sidebar .scroll-content{overflow:visible;min-height:0;height:auto;display:block;padding:0}
+  #left-sidebar .scroll-content > .glass-panel{margin-bottom:8px}
+  #left-sidebar > .glass-panel,#left-sidebar > .top-left-panel{background:transparent!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;padding:6px;overflow:visible!important}
+  #left-sidebar.panel-hidden{transform:translateY(calc(100% + 110px))!important;opacity:0!important;pointer-events:none!important}
+  .bottom-left-panel{position:static!important;width:100%!important;transform:none!important;margin-top:6px;padding:8px}
+  .bottom-left-panel .elegant-btn{min-height:40px;font-size:12px}
+  .elegant-btn{min-height:38px;font-size:12px}
+  .dir-btn{min-height:44px;font-size:15px;padding:0;line-height:44px}
+  input[type=range]{height:28px}
+  input[type=range]::-webkit-slider-thumb{height:18px;width:18px;margin-top:-9px}
+  .input-glass,select.input-glass{font-size:16px!important;height:38px}
+  .particle-scroll-container{max-height:170px}
+  #gesture-hint{bottom:calc(70px + env(safe-area-inset-bottom));font-size:11px}
+  #webcam-wrapper{top:calc(6px + env(safe-area-inset-top));left:6px;right:auto;bottom:auto;width:92px;height:69px}
+  #photo-grid{width:92%!important}
+  #mobile-bar{display:flex;position:fixed;left:6px;right:6px;bottom:calc(6px + env(safe-area-inset-bottom));gap:6px;z-index:60}
+  .mbtn{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:58px;border-radius:12px;border:1px solid rgba(224,169,109,.35);background:rgba(18,12,16,.82);color:#f0c9a4;font-size:11px;letter-spacing:1px;backdrop-filter:blur(12px);padding:0;font-family:inherit}
+  .mbtn b{font-size:19px;font-weight:400;line-height:1}
+  .mbtn:active{background:rgba(224,169,109,.24);color:#fff}
+  #mobile-bar.hidden{display:none!important}
+}
+@media (max-width:900px) and (max-height:460px){
+  #left-sidebar{max-height:84dvh}
+  .mbtn{height:44px;font-size:10px;letter-spacing:0}
+  .mbtn b{font-size:15px}
+  #gesture-hint{display:none}
+  #title-container{top:4%}
+}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","@mediapipe/tasks-vision":"https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm"}}</script>
+</head>
+<body>
+<div id="loader"><div class="spinner"></div><div class="loader-text">HEART INITIALIZING</div></div>
+<div id="canvas-container"></div>
+<div id="title-container"><h1 id="display-line1" class="title-line">遇见你</h1><h1 id="display-line2" class="title-line">是我心动</h1></div>
+<div id="ui-layer">
+  <div id="top-right-controls">
+    <button class="elegant-btn glass-panel" onclick="toggleFullScreen()">⛶ 全屏显示</button>
+    <button class="elegant-btn glass-panel" onclick="toggleUI()">👁 隐藏界面</button>
+  </div>
+  <div id="left-sidebar">
+    <div class="scroll-content">
+    <div class="top-left-panel glass-panel">
+      <div class="ui-title-main">场景定制</div>
+      <div class="ui-title-sub">情感语录</div>
+      <div class="control-row">
+        <input type="text" id="input-line1" class="input-glass" placeholder="第一行" oninput="updateTextConfig()">
+        <input type="text" id="input-line2" class="input-glass" placeholder="第二行" oninput="updateTextConfig()" style="margin-top:2px">
+      </div>
+      <div class="ui-title-sub">字体 &amp; 颜色</div>
+      <div class="row-tight">
+        <select id="font-select" class="input-glass" onchange="updateTextConfig()" style="flex:1.25">
+          <option value="style1">书法韵味</option><option value="style2">古典衬线</option>
+          <option value="style3">优雅手写</option><option value="style4">艺术线条</option>
+          <option value="style5">复古重磅</option>
+        </select>
+        <input type="range" min="50" max="250" value="100" id="slider-fontsize" oninput="updateTextConfig()" style="flex:1">
+        <input type="color" id="color-picker" value="#ffe0c2" oninput="updateTextConfig()">
+      </div>
+      <div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,.05);padding-top:6px">背景音乐</div>
+      <div class="row-tight" style="margin-bottom:2px">
+        <button class="elegant-btn" onclick="toggleMusicPlay()" id="play-btn" style="width:34px;flex:0 0 34px;font-size:13px">⏯</button>
+        <button class="elegant-btn" onclick="replayMusic()" style="width:30px;flex:0 0 30px;font-size:13px">⟲</button>
+        <input type="range" min="0" max="100" value="50" id="slider-volume" oninput="updateVolume(this.value)" title="音量" style="flex:1">
+      </div>
+      <div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,.05);padding-top:6px">粒子控制</div>
+      <div class="grid2">
+        <div><span class="control-label">爱心密度</span><input type="range" min="600" max="4000" step="50" value="3200" id="slider-heart"></div>
+        <div><span class="control-label">星尘密度</span><input type="range" min="0" max="4000" step="100" value="2000" id="slider-dust"></div>
+        <div><span class="control-label">心跳 BPM</span><input type="range" min="30" max="140" step="1" value="68" id="slider-bpm" oninput="updateBeat()"></div>
+        <div><span class="control-label">心跳幅度</span><input type="range" min="0" max="12" step="0.5" value="5.5" id="slider-beat" oninput="updateBeat()"></div>
+      </div>
+      <button class="elegant-btn" style="margin-top:6px" onclick="applyParticleSettings()">⚡ 重建场景</button>
+    </div>
+    <div class="top-left-panel glass-panel">
+      <div class="ui-title-main">交互中控</div>
+      <div class="ui-title-sub">形态切换</div>
+      <div class="row-tight">
+        <button class="elegant-btn" style="flex:1" onclick="setMode('HEART')">聚合 Space</button>
+        <button class="elegant-btn" style="flex:1" onclick="setMode('SCATTER')">散开 Z</button>
+      </div>
+      <button class="elegant-btn" onclick="triggerPhotoFocus()" style="margin-top:4px">聚焦照片 X</button>
+      <div class="control-row" style="margin-top:6px"><span class="control-label">旋转速度</span><input type="range" min="0.1" max="5" step="0.1" value="1.2" oninput="updateRotationSpeed(this.value)"></div>
+      <div class="direction-pad">
+        <div class="dir-btn" data-dir="left">◀</div>
+        <div class="dir-btn" data-dir="up">▲</div>
+        <div class="dir-btn" data-dir="reset" style="font-size:9px">●</div>
+        <div class="dir-btn" data-dir="down">▼</div>
+        <div class="dir-btn" data-dir="right">▶</div>
+      </div>
+    </div>
+    </div>
+    <div class="bottom-left-panel glass-panel">
+      <div class="ui-title-main" style="font-size:12px">资源管理</div>
+      <label class="elegant-btn">＋ 上传照片<input type="file" id="file-input" multiple accept="image/*"></label>
+      <button class="elegant-btn" onclick="openDeleteManager()">▣ 管理照片</button>
+      <label class="elegant-btn">♫ 背景音乐<input type="file" id="music-input" accept=".mp3,audio/mpeg"></label>
+      <button class="elegant-btn" id="gesture-btn" onclick="toggleGesture()">✋ 开启手势</button>
+    </div>
+  </div>
+  <div id="gesture-hint">状态：聚合（爱心）</div>
+  <div id="webcam-wrapper" class="camera-hidden">
+    <canvas id="webcam-canvas" width="320" height="240"></canvas>
+    <div id="cam-status"></div>
+    <div id="cam-msg">摄像头未启动</div>
+    <button id="cam-retry" class="cam-retry">重试</button>
+  </div>
+  <video id="webcam-video" autoplay playsinline muted style="display:none"></video>
+  <div id="delete-manager" class="hidden">
+    <div class="manager-title">照片库管理</div>
+    <div id="photo-grid"></div>
+    <div class="manager-actions">
+      <button class="elegant-btn btn-red glass-panel" onclick="clearAllPhotos()">清空所有</button>
+      <button class="elegant-btn glass-panel" onclick="closeDeleteManager()">关闭</button>
+    </div>
+  </div>
+  <div id="mobile-bar">
+    <button class="mbtn" id="mb-heart"><b>❤</b><span>聚合</span></button>
+    <button class="mbtn" id="mb-scatter"><b>✦</b><span>散开</span></button>
+    <button class="mbtn" id="mb-focus"><b>🖼</b><span>聚焦</span></button>
+    <button class="mbtn" id="mb-gesture"><b>✋</b><span>手势</span></button>
+    <button class="mbtn" id="mb-settings"><b>⚙</b><span>设置</span></button>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ---------- 基础配置 ---------- */
+const CONFIG = {
+  colors: { bg:0x050305, crimson:0xc4122f, rose:0xf0b9a2, pearl:0xfff1f5, gem:0xffd27a },
+  particles: { count:3200, dustCount:2000, scale:11.4 },
+  mote: { count:600, range:82, speed:1.2, size:0.055 },
+  camera: { z:54 },
+  interaction: { rotationSpeed:1.2, grabRadius:0.26 },
+  beat: { bpm:68, amount:0.055 }
+};
+const STATE = { mode:'HEART', focusTarget:null, focusType:0, hand:{detected:false,x:0,y:0}, rotation:{x:0,y:0}, uiVisible:true, cameraVisible:false };
+let manualRotate = { x:0, y:0 };
+
+const FONT_STYLES = {
+  style1:{ font:"'Ma Shan Zheng', cursive", spacing:'4px', shadow:'0 0 26px rgba(255,110,140,.55)' },
+  style2:{ font:"'Cinzel', serif", spacing:'6px', shadow:'0 0 22px rgba(255,190,150,.5)' },
+  style3:{ font:"'Great Vibes', cursive", spacing:'2px', shadow:'0 0 20px rgba(255,180,210,.65)' },
+  style4:{ font:"'Monoton', cursive", spacing:'1px', shadow:'0 0 12px #fff' },
+  style5:{ font:"'Abril Fatface', cursive", spacing:'1px', shadow:'0 5px 18px rgba(0,0,0,.85)' }
+};
+
+const IS_MOBILE = (window.matchMedia && (window.matchMedia('(max-width:760px)').matches || window.matchMedia('(hover:none) and (pointer:coarse)').matches)) || /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent);
+window.IS_MOBILE = IS_MOBILE;
+if (IS_MOBILE) {
+  CONFIG.particles.count = 2000;
+  CONFIG.particles.dustCount = 800;
+  CONFIG.mote.count = 300;
+}
+
+/* ---------- 三维对象 ---------- */
+let scene, camera, renderer, composer, clock = new THREE.Clock();
+let mainGroup, heartGroup, photoGroup = new THREE.Group(), orbitGroup = new THREE.Group();
+let coreGlow, molGroup;
+let particles = [], orbitHearts = [], moteData = [], moteMesh, moteDummy = new THREE.Object3D();
+let bgmAudio = new Audio(); bgmAudio.loop = true; let isMusicPlaying = false;
+let SCENE_K = 1;
+let db, handLandmarker, camStream, videoElement, camStarting = false;
+let CAM_STATE = 'idle';
+
+/* ---------- 心形隐式曲面 ---------- */
+function heartF(x, y, z) {
+  const a = x*x + 2.25*y*y + z*z - 1;
+  return a*a*a - x*x*z*z*z - 9/80*y*y*z*z*z;
+}
+function surfaceRadius(dx, dy, dz) {
+  let prev = 0; const N = 76, RMAX = 1.9;
+  for (let i = 1; i <= N; i++) {
+    const r = RMAX * i / N;
+    if (heartF(dx*r, dy*r, dz*r) > 0) {
+      let lo = prev, hi = r;
+      for (let k = 0; k < 18; k++) {
+        const m = (lo + hi) / 2;
+        if (heartF(dx*m, dy*m, dz*m) > 0) hi = m; else lo = m;
+      }
+      return lo;
+    }
+    prev = r;
+  }
+  return RMAX;
+}
+function heartPoint(out) {
+  const u = Math.random()*2 - 1, th = Math.random()*Math.PI*2, s = Math.sqrt(1 - u*u);
+  const dx = s*Math.cos(th), dy = s*Math.sin(th), dz = u;
+  const r = surfaceRadius(dx, dy, dz);
+  const shrink = 0.82 + 0.18*Math.pow(Math.random(), 0.5);      // 体积取样：往里收 30%，避免球面均匀采样造成“边缘密、中间空”
+  const S = CONFIG.particles.scale;
+  out.set(dx*r*shrink*S, dz*r*shrink*S - 2.7, dy*r*shrink*S);
+  return out;
+}
+
+function fitScene() {
+  const aspect = window.innerWidth / window.innerHeight;
+  const halfH = CONFIG.camera.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const visW = 2 * halfH * aspect;
+  // 让爱心（约 27 单位宽）占屏宽 80%，窄屏自动缩小，避免竖屏溢出
+  const k = Math.min(1, (visW * 0.76) / 27);
+  SCENE_K = k;
+  mainGroup.scale.setScalar(k);
+}
+
+/* ---------- 初始化 ---------- */
+async function init() {
+  initThree();
+  fitScene();
+  setupEnvironment();
+  setupLights();
+  createCore();
+  buildHeartParticles();
+  createOrbitHearts();
+  createMotes();
+  createDefaultPhoto();
+  setupPost();
+  setupEvents();
+  bindUI();
+  animate();
+
+  const loader = document.getElementById('loader');
+  if (loader) { loader.style.opacity = 0; setTimeout(() => loader.remove(), 520); }
+
+  try {
+    await initDB();
+    loadTextConfig();
+    const ps = await loadPhotosFromDB();
+    if (ps && ps.length) { photoGroup.clear(); particles = particles.filter(p => p.type !== 'PHOTO'); ps.forEach(i => createPhotoTexture(i.data, i.id)); }
+    const ms = await loadMusicFromDB();
+    if (ms) { bgmAudio.src = URL.createObjectURL(ms); updatePlayBtnUI(false); }
+  } catch (e) { console.warn(e); }
+
+  initDraggableTitle();
+  setMode('HEART');
+}
+
+function initThree() {
+  const c = document.getElementById('canvas-container');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(CONFIG.colors.bg);
+  scene.fog = new THREE.FogExp2(CONFIG.colors.bg, 0.012);
+  camera = new THREE.PerspectiveCamera(42, window.innerWidth/window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 1.5, CONFIG.camera.z);
+  renderer = new THREE.WebGLRenderer({ antialias: !IS_MOBILE, alpha: false, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_MOBILE ? 1.6 : 2));
+  renderer.toneMapping = THREE.ReinhardToneMapping;
+  renderer.toneMappingExposure = 2.15;
+  c.appendChild(renderer.domElement);
+  mainGroup = new THREE.Group();
+  heartGroup = new THREE.Group();
+  mainGroup.add(heartGroup);
+  mainGroup.add(photoGroup);
+  mainGroup.add(orbitGroup);
+  scene.add(mainGroup);
+}
+function setupEnvironment() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+}
+function setupLights() {
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  const core = new THREE.PointLight(0xff2b4a, 2.0, 30);
+  core.position.set(0, 0, 0);
+  mainGroup.add(core);
+  const warm = new THREE.SpotLight(0xffb27a, 1400);
+  warm.position.set(26, 34, 38); warm.angle = 0.55; warm.penumbra = 0.6;
+  scene.add(warm);
+  const cool = new THREE.SpotLight(0x7a86ff, 720);
+  cool.position.set(-30, 16, -30); cool.angle = 0.6; cool.penumbra = 0.7;
+  scene.add(cool);
+  const fill = new THREE.DirectionalLight(0xffd9c9, 0.8);
+  fill.position.set(0, 6, 50);
+  scene.add(fill);
+}
+function createCore() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const x = cv.getContext('2d');
+  const g = x.createRadialGradient(128,128,0,128,128,128);
+  g.addColorStop(0,'rgba(255,120,150,0.38)');
+  g.addColorStop(0.45,'rgba(255,50,95,0.12)');
+  g.addColorStop(1,'rgba(255,20,60,0)');
+  x.fillStyle = g; x.fillRect(0,0,256,256);
+  const tex = new THREE.CanvasTexture(cv);
+  const mat = new THREE.SpriteMaterial({ map:tex, blending:THREE.AdditiveBlending, transparent:true, depthWrite:false, opacity:0.07 });
+  coreGlow = new THREE.Sprite(mat);
+  coreGlow.scale.set(44,44,1);
+  heartGroup.add(coreGlow);
+}
+
+/* ---------- 粒子 ---------- */
+class Particle {
+  constructor(mesh, type) {
+    this.mesh = mesh; this.type = type;
+    this.posHeart = new THREE.Vector3();
+    this.posScatter = new THREE.Vector3();
+    this.baseScale = mesh.scale.x;
+    this.spin = new THREE.Vector3((Math.random()-0.5)*1.6, (Math.random()-0.5)*1.6, (Math.random()-0.5)*1.6);
+    this.tilt = (Math.random()-0.5)*0.55;
+    this.photoId = null;
+    this.calc();
+  }
+  calc() {
+    if (this.type === 'PHOTO') {
+      // 照片环绕在爱心外围，不埋进粒子堆里
+      const a = Math.random() * Math.PI * 2;
+      const rad = (IS_MOBILE ? 13 : 16) + Math.random() * (IS_MOBILE ? 3 : 4);
+      this.posHeart.set(Math.cos(a) * rad, -8 + Math.random() * 17, Math.sin(a) * rad);
+      this.posScatter.set((Math.random()-0.5) * 28, (Math.random()-0.5) * 20, (Math.random()-0.5) * 16);
+      return;
+    }
+    heartPoint(this.posHeart);
+    const rs = 12 + Math.random()*16;
+    const th = Math.random()*Math.PI*2, ph = Math.acos(2*Math.random()-1);
+    this.posScatter.set(rs*Math.sin(ph)*Math.cos(th), rs*Math.cos(ph), rs*Math.sin(ph)*Math.sin(th));
+  }
+  update(dt, mode, ft) {
+    let target = this.posHeart;
+    if (mode === 'SCATTER') target = this.posScatter;
+    else if (mode === 'FOCUS') {
+      if (this.mesh === ft) {
+        let off = new THREE.Vector3(0, 0.6, 30);
+        if (STATE.focusType === 1) off.set(-2.2, 1.4, 28);
+        else if (STATE.focusType === 2) off.set(1.6, 0, 26);
+        else if (STATE.focusType === 3) off.set(0, -1.6, 25);
+        const inv = new THREE.Matrix4().copy(mainGroup.matrixWorld).invert();
+        target = off.applyMatrix4(inv);
+      } else target = this.posScatter;
+    }
+    const speed = (mode === 'FOCUS' && this.mesh === ft) ? 8.0 : 4.0;
+    this.mesh.position.lerp(target, speed*dt);
+
+    if (mode === 'SCATTER') {
+      this.mesh.rotation.x += this.spin.x*dt;
+      this.mesh.rotation.y += this.spin.y*dt;
+      this.mesh.rotation.z += this.spin.z*dt;
+    } else if (mode === 'HEART') {
+      this.mesh.rotation.x = THREE.MathUtils.lerp(this.mesh.rotation.x, 0, dt);
+      this.mesh.rotation.z = THREE.MathUtils.lerp(this.mesh.rotation.z, 0, dt);
+      this.mesh.rotation.y += 0.45*dt;
+    }
+    if (mode === 'FOCUS' && this.mesh === ft) {
+      this.mesh.lookAt(camera.position);
+      if (STATE.focusType === 1) this.mesh.rotateZ(0.36);
+      if (STATE.focusType === 2) this.mesh.rotateZ(-0.14);
+      if (STATE.focusType === 3) this.mesh.rotateX(-0.38);
+    }
+    if (this.type === 'PHOTO' && mode !== 'SCATTER' && this.mesh !== ft) {
+      // 照片始终朝向镜头，带一点随机倾斜，避免“贴纸感”
+      this.mesh.lookAt(camera.position);
+      this.mesh.rotateZ(this.tilt);
+    }
+    let s = this.baseScale;
+    if (mode === 'SCATTER' && this.type === 'PHOTO') s = this.baseScale*1.2;
+    else if (mode === 'FOCUS') {
+      if (this.mesh === ft) s = (STATE.focusType === 2 ? 2.4 : (STATE.focusType === 3 ? 2.2 : 2.0)) / Math.max(0.55, SCENE_K);
+      else s = this.baseScale*0.8;
+    }
+    this.mesh.scale.lerp(new THREE.Vector3(s,s,s), 6*dt);
+  }
+}
+
+function buildHeartParticles() {
+  const S = CONFIG.particles.scale;
+  const sph = new THREE.SphereGeometry(0.5, 24, 24);
+  const box = new THREE.BoxGeometry(0.55, 0.55, 0.55);
+  const oct = new THREE.OctahedronGeometry(0.45, 0);
+
+  const mCrimson = new THREE.MeshStandardMaterial({ color:CONFIG.colors.crimson, metalness:0.85, roughness:0.18, emissive:0x2a0009, emissiveIntensity:0.55, envMapIntensity:1.7 });
+  const mRose = new THREE.MeshStandardMaterial({ color:CONFIG.colors.rose, metalness:1.0, roughness:0.09, emissive:0x3a1a12, emissiveIntensity:0.18, envMapIntensity:2.0 });
+  const mPearl = new THREE.MeshPhysicalMaterial({ color:0xffdfe6, metalness:0.15, roughness:0.28, clearcoat:0.6, clearcoatRoughness:0.15, envMapIntensity:1.2 });
+  const mGem = new THREE.MeshStandardMaterial({ color:CONFIG.colors.gem, metalness:1, roughness:0.05, emissive:0x5a3200, emissiveIntensity:0.5, envMapIntensity:2.2 });
+  const mWine = new THREE.MeshStandardMaterial({ color:0x6e0a18, metalness:0.9, roughness:0.25, emissive:0x1a0004, emissiveIntensity:0.35, envMapIntensity:1.4 });
+
+  for (let i = 0; i < CONFIG.particles.count; i++) {
+    const r = Math.random();
+    let mesh;
+    if (r < 0.50) mesh = new THREE.Mesh(sph, mCrimson);
+    else if (r < 0.70) mesh = new THREE.Mesh(box, mRose);
+    else if (r < 0.78) mesh = new THREE.Mesh(sph, mPearl);
+    else if (r < 0.90) mesh = new THREE.Mesh(oct, mGem);
+    else if (r < 0.96) mesh = new THREE.Mesh(sph, mWine);
+    else mesh = new THREE.Mesh(box, mCrimson);
+    const s = (0.15 + Math.random()*0.23) * (IS_MOBILE ? 1.5 : 1);
+    mesh.scale.set(s,s,s);
+    mesh.rotation.set(Math.random()*6, Math.random()*6, Math.random()*6);
+    heartGroup.add(mesh);
+    particles.push(new Particle(mesh, 'BLOCK'));
+  }
+}
+
+/* ---------- 环绕小爱心 ---------- */
+function heartShape() {
+  const sh = new THREE.Shape();
+  const N = 60;
+  for (let i = 0; i <= N; i++) {
+    const t = i/N*Math.PI*2;
+    const x = 16*Math.pow(Math.sin(t),3)/18;
+    const y = (13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t))/18;
+    if (i === 0) sh.moveTo(x, y); else sh.lineTo(x, y);
+  }
+  return sh;
+}
+function createOrbitHearts() {
+  const geo = new THREE.ExtrudeGeometry(heartShape(), { depth:0.3, bevelEnabled:true, bevelSize:0.05, bevelThickness:0.05, bevelSegments:2, curveSegments:6 });
+  geo.center();
+  const mat = new THREE.MeshStandardMaterial({ color:0xe0354f, metalness:0.9, roughness:0.26, emissive:0x6d0015, emissiveIntensity:0.8, envMapIntensity:1.8 });
+  const n = IS_MOBILE ? 5 : 8;
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(geo, mat);
+    const s = 0.62 + Math.random()*0.55;
+    m.scale.setScalar(s);
+    const o = {
+      mesh:m,
+      radius: (IS_MOBILE ? 16 : 30) + Math.random()*(IS_MOBILE ? 2 : 8),
+      angle: Math.random()*Math.PI*2,
+      speed: (0.12 + Math.random()*0.16) * (Math.random() < 0.5 ? -1 : 1),
+      centerY: -4 + Math.random()*8,
+      bob: Math.random()*Math.PI*2
+    };
+    orbitGroup.add(m);
+    orbitHearts.push(o);
+  }
+}
+
+/* ---------- 光尘 ---------- */
+function createMotes() {
+  if (moteMesh) { scene.remove(moteMesh); moteMesh.geometry.dispose(); moteMesh.material.dispose(); moteMesh = null; moteData = []; }
+  if (CONFIG.mote.count <= 0) return;
+  const g = new THREE.SphereGeometry(CONFIG.mote.size, 6, 6);
+  const m = new THREE.MeshBasicMaterial({ color:0xffc2d0, transparent:true, opacity:0.72, blending:THREE.AdditiveBlending, depthWrite:false });
+  moteMesh = new THREE.InstancedMesh(g, m, CONFIG.mote.count);
+  moteMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  for (let i = 0; i < CONFIG.mote.count; i++) {
+    moteDummy.position.set((Math.random()-0.5)*CONFIG.mote.range, Math.random()*46-14, (Math.random()-0.5)*CONFIG.mote.range);
+    const s = 0.5 + Math.random()*1.2;
+    moteDummy.scale.setScalar(s);
+    moteDummy.updateMatrix();
+    moteMesh.setMatrixAt(i, moteDummy.matrix);
+    moteData.push({ vy:0.5 + Math.random()*1.3, ph:Math.random()*Math.PI*2, sw:0.6 + Math.random()*1.4 });
+  }
+  scene.add(moteMesh);
+}
+
+/* ---------- 照片 ---------- */
+function createDefaultPhoto() {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const x = c.getContext('2d');
+  x.fillStyle = '#0a0508'; x.fillRect(0,0,512,512);
+  x.strokeStyle = '#e0a96d'; x.lineWidth = 12; x.strokeRect(22,22,468,468);
+  x.fillStyle = '#ffd9c0'; x.textAlign = 'center'; x.font = '500 54px Georgia';
+  x.fillText('WITH LOVE', 256, 250);
+  x.font = '500 34px Georgia';
+  x.fillText('·  2 0 2 6  ·', 256, 312);
+  createPhotoTexture(c.toDataURL(), 'default');
+}
+function createPhotoTexture(b, id) {
+  const img = new Image(); img.decoding = 'async';
+  img.onload = () => {
+    try {
+      const MAX = 1024;
+      const ow = img.naturalWidth || 1, oh = img.naturalHeight || 1;
+      const k = Math.min(1, MAX/Math.max(ow, oh));
+      const w = Math.max(2, Math.round(ow*k)), h = Math.max(2, Math.round(oh*k));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d', { colorSpace:'srgb', alpha:false, imageSmoothingQuality:'high' });
+      cx.fillStyle = '#000'; cx.fillRect(0,0,w,h);
+      cx.drawImage(img, 0, 0, w, h);
+      const t = new THREE.CanvasTexture(cv);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      t.generateMipmaps = true;
+      t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      addPhoto(t, id, { width:w, height:h });
+    } catch (e) {
+      console.warn('photo bake failed', e);
+      const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+      addPhoto(t, id, img);
+    }
+  };
+  img.onerror = () => console.warn('photo decode failed', id);
+  img.src = b;
+}
+function addPhoto(t, id, o) {
+  const aspect = o.width/o.height;
+  let w = 5.2, h = 5.2;
+  if (aspect > 1) h = w/aspect; else w = h*aspect;
+  const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(w+0.22, h+0.22, 0.06),
+    new THREE.MeshStandardMaterial({ color:0xe9bda8, metalness:0.6, roughness:0.32, emissive:0x2a1216, emissiveIntensity:0.6, envMapIntensity:1.4 })
+  );
+  const pm = new THREE.MeshBasicMaterial({ map:t, toneMapped:false });
+  pm.color.setRGB(0.92,0.92,0.92);
+  const photo = new THREE.Mesh(new THREE.PlaneGeometry(w,h), pm);
+  photo.position.z = 0.05;
+  const g = new THREE.Group();
+  g.add(frame); g.add(photo);
+  g.scale.setScalar(0.95);
+  photoGroup.add(g);
+  const p = new Particle(g, 'PHOTO');
+  p.photoId = id; p.texture = t;
+  if (id === 'default') {
+    // 首屏保证有一张照片可见（左前方）
+    p.posHeart.set(IS_MOBILE ? -10.5 : -13.5, 4.0, 13.0);
+    p.mesh.position.copy(p.posHeart);
+  }
+  particles.push(p);
+}
+
+/* ---------- 后处理 ---------- */
+function setupPost() {
+  const rp = new RenderPass(scene, camera);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.45, 0.85);
+  bloom.threshold = 0.84;
+  bloom.strength = IS_MOBILE ? 0.4 : 0.52;
+  bloom.radius = IS_MOBILE ? 0.34 : 0.46;
+  composer = new EffectComposer(renderer);
+  composer.addPass(rp);
+  composer.addPass(bloom);
+}
+
+/* ---------- 心跳 ---------- */
+function beatCurve(t) {
+  const p = (t * CONFIG.beat.bpm / 60) % 1;
+  const g1 = Math.exp(-Math.pow((p - 0.12)/0.045, 2));
+  const g2 = 0.55 * Math.exp(-Math.pow((p - 0.30)/0.055, 2));
+  return g1 + g2;
+}
+
+/* ---------- 主循环 ---------- */
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const et = clock.getElapsedTime();
+
+  /* 光尘上升 + 摇摆 */
+  if (moteMesh) {
+    for (let i = 0; i < CONFIG.mote.count; i++) {
+      moteMesh.getMatrixAt(i, moteDummy.matrix);
+      moteDummy.matrix.decompose(moteDummy.position, moteDummy.quaternion, moteDummy.scale);
+      const d = moteData[i];
+      moteDummy.position.y += d.vy * CONFIG.mote.speed * dt;
+      moteDummy.position.x += Math.sin(et*0.4 + d.ph) * 0.6 * dt * d.sw;
+      if (moteDummy.position.y > 34) {
+        moteDummy.position.y = -16;
+        moteDummy.position.x = (Math.random()-0.5)*CONFIG.mote.range;
+        moteDummy.position.z = (Math.random()-0.5)*CONFIG.mote.range;
+      }
+      moteDummy.updateMatrix();
+      moteMesh.setMatrixAt(i, moteDummy.matrix);
+    }
+    moteMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /* 心跳脉冲 */
+  const b = beatCurve(et);
+  heartGroup.scale.setScalar(1 + CONFIG.beat.amount * b);
+  if (coreGlow) coreGlow.material.opacity = 0.06 + 0.10 * b;
+
+  /* 环绕小爱心 */
+  orbitGroup.visible = STATE.mode === 'HEART';
+  if (orbitGroup.visible) {
+    orbitHearts.forEach(o => {
+      o.angle += o.speed * dt;
+      // 画面平面内的椭圆轨道：x/z 不同步，避免转到正中挡住爱心
+      o.mesh.position.set(
+        Math.cos(o.angle) * o.radius,
+        Math.sin(o.angle) * o.radius * 0.62 + o.centerY,
+        6
+      );
+      o.mesh.rotation.y = 0;
+      o.mesh.rotation.z = Math.sin(et * 0.6 + o.bob) * 0.18;
+    });
+  }
+
+  /* 旋转优先级：手动 > 手势 > 自动 */
+  if (manualRotate.x !== 0 || manualRotate.y !== 0) {
+    const s = CONFIG.interaction.rotationSpeed * 2.0;
+    STATE.rotation.x += manualRotate.x * s * dt;
+    STATE.rotation.y += manualRotate.y * s * dt;
+  } else if (STATE.mode === 'SCATTER' && STATE.hand.detected) {
+    const th = 0.3, s = CONFIG.interaction.rotationSpeed;
+    if (STATE.hand.x > th) STATE.rotation.y -= s*dt*(STATE.hand.x - th);
+    else if (STATE.hand.x < -th) STATE.rotation.y -= s*dt*(STATE.hand.x + th);
+    if (STATE.hand.y < -th) STATE.rotation.x += s*dt*(-STATE.hand.y - th);
+    else if (STATE.hand.y > th) STATE.rotation.x -= s*dt*(STATE.hand.y - th);
+  } else {
+    if (STATE.mode === 'HEART') {
+      STATE.rotation.y += 0.22 * dt;
+      STATE.rotation.x += (0 - STATE.rotation.x) * 2.0 * dt;
+    } else if (STATE.mode !== 'FOCUS') {
+      STATE.rotation.y += 0.09 * dt;
+    }
+  }
+  mainGroup.rotation.y = STATE.rotation.y;
+  mainGroup.rotation.x = STATE.rotation.x;
+
+  particles.forEach(p => p.update(dt, STATE.mode, STATE.focusTarget));
+  composer.render();
+}
+
+/* ---------- 模式 ---------- */
+window.setMode = function(mode) {
+  STATE.mode = mode;
+  STATE.focusTarget = null;
+  const t = document.getElementById('title-container');
+  if (t) t.classList.toggle('title-dim', mode === 'FOCUS');
+  refreshHint();
+};
+window.updateRotationSpeed = v => { CONFIG.interaction.rotationSpeed = parseFloat(v); };
+window.updateBeat = () => {
+  CONFIG.beat.bpm = parseFloat(document.getElementById('slider-bpm').value);
+  CONFIG.beat.amount = parseFloat(document.getElementById('slider-beat').value) / 100;
+};
+window.applyParticleSettings = () => {
+  const keep = particles.filter(p => p.type === 'PHOTO');
+  heartGroup.children.slice().forEach(c => { if (c !== coreGlow) heartGroup.remove(c); });
+  particles = [...keep];
+  CONFIG.particles.count = parseInt(document.getElementById('slider-heart').value, 10);
+  CONFIG.particles.dustCount = parseInt(document.getElementById('slider-dust').value, 10);
+  CONFIG.mote.count = CONFIG.particles.dustCount;
+  buildHeartParticles();
+  createMotes();
+  setMode('HEART');
+};
+window.triggerPhotoFocus = () => {
+  STATE.focusType = Math.floor(Math.random()*4);
+  let cp = null, md = Infinity;
+  particles.filter(p => p.type === 'PHOTO').forEach(p => {
+    p.mesh.updateMatrixWorld();
+    const pos = new THREE.Vector3();
+    p.mesh.getWorldPosition(pos);
+    const sp = pos.project(camera);
+    const d = Math.hypot(sp.x, sp.y);
+    // 取屏幕上最靠中心的一张（不再要求落在抓取半径内，避免“点了没反应”）
+    if (sp.z < 1 && d < md) { md = d; cp = p.mesh; }
+  });
+  if (cp) { setMode('FOCUS'); STATE.focusTarget = cp; }
+  else setMode('SCATTER');
+};
+window.startRotate = d => {
+  if (d === 'up') manualRotate.x = -1;
+  if (d === 'down') manualRotate.x = 1;
+  if (d === 'left') manualRotate.y = -1;
+  if (d === 'right') manualRotate.y = 1;
+};
+window.stopRotate = () => { manualRotate = { x:0, y:0 }; };
+window.resetRotation = () => { STATE.rotation = { x:0, y:0 }; if (STATE.mode !== 'HEART') setMode('HEART'); };
+
+/* ---------- 提示 ---------- */
+function camHint() {
+  switch (CAM_STATE) {
+    case 'live': return STATE.hand.detected ? ' · 手势识别中' : ' · 等待手势（20-30cm）';
+    case 'requesting': return ' · 摄像头连接中…';
+    case 'denied': return ' · 权限被拒：点『重试』';
+    case 'busy': return ' · 被其他页面占用：关掉后重试';
+    case 'no-device': return ' · 未找到摄像头';
+    case 'ended': return ' · 摄像头已断开：点『重试』';
+    case 'error': return ' · 摄像头异常：点『重试』';
+    default: return '';
+  }
+}
+function refreshHint() {
+  const hint = document.getElementById('gesture-hint');
+  if (!hint) return;
+  const name = STATE.mode === 'HEART' ? '聚合（爱心）' : (STATE.mode === 'SCATTER' ? '散开（星云）' : '聚焦照片');
+  const tip = IS_MOBILE ? ' · 拖动旋转 / 双指缩放' : '';
+  const txt = '状态：' + name + tip + camHint();
+  if (hint.innerText !== txt) hint.innerText = txt;
+}
+
+/* ---------- 文本 ---------- */
+window.toggleUI = () => {
+  STATE.uiVisible = !STATE.uiVisible;
+  document.getElementById('left-sidebar').classList.toggle('panel-hidden', !STATE.uiVisible);
+  document.querySelector('.bottom-left-panel').classList.toggle('panel-hidden', !STATE.uiVisible);
+};
+window.toggleFullScreen = () => {
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  const exit = document.exitFullscreen || document.webkitExitFullscreen;
+  const active = document.fullscreenElement || document.webkitFullscreenElement;
+  if (!active) {
+    if (!req) { window.toggleUI(); return; }
+    try { const p = req.call(el); if (p && p.catch) p.catch(() => window.toggleUI()); } catch (e) { window.toggleUI(); }
+  } else if (exit) { try { exit.call(document); } catch (e) {} }
+};
+function loadTextConfig() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem('heart_text_config') || 'null'); } catch (e) {}
+  if (s) {
+    document.getElementById('input-line1').value = s.line1 || '';
+    document.getElementById('input-line2').value = s.line2 || '';
+    document.getElementById('font-select').value = s.fontKey || 'style1';
+    document.getElementById('slider-fontsize').value = s.size || 100;
+    document.getElementById('color-picker').value = s.color || '#ffe0c2';
+    applyTextConfig(s.fontKey, s.line1, s.line2, s.size, s.color);
+  } else {
+    document.getElementById('input-line1').value = '遇见你';
+    document.getElementById('input-line2').value = '是我心动';
+    applyTextConfig('style1', '遇见你', '是我心动', 100, '#ffe0c2');
+  }
+}
+window.updateTextConfig = () => {
+  const k = document.getElementById('font-select').value;
+  const l1 = document.getElementById('input-line1').value;
+  const l2 = document.getElementById('input-line2').value;
+  const s = document.getElementById('slider-fontsize').value;
+  const c = document.getElementById('color-picker').value;
+  try { localStorage.setItem('heart_text_config', JSON.stringify({ fontKey:k, line1:l1, line2:l2, size:s, color:c })); } catch (e) {}
+  applyTextConfig(k, l1, l2, s, c);
+};
+function applyTextConfig(k, l1, l2, s, c) {
+  const st = FONT_STYLES[k] || FONT_STYLES.style1;
+  const t1 = document.getElementById('display-line1');
+  const t2 = document.getElementById('display-line2');
+  const ct = document.getElementById('title-container');
+  ct.style.fontFamily = st.font;
+  t1.innerText = l1; t2.innerText = l2;
+  [t1,t2].forEach(t => { t.style.letterSpacing = st.spacing; t.style.textShadow = st.shadow; t.style.color = c; });
+  const k2 = IS_MOBILE ? 0.30 : 0.40;
+  t1.style.fontSize = (k2*s) + 'px';
+  t2.style.fontSize = (k2*s) + 'px';
+}
+function initDraggableTitle() {
+  const t = document.getElementById('title-container');
+  let dragging = false, ox = 0, oy = 0;
+  t.addEventListener('pointerdown', e => {
+    const r = t.getBoundingClientRect();
+    dragging = true; ox = e.clientX - r.left; oy = e.clientY - r.top;
+    t.style.transform = 'none'; t.style.left = r.left + 'px'; t.style.top = r.top + 'px';
+    try { t.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  t.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    t.style.left = Math.max(-30, Math.min(w - 60, Math.round(e.clientX - ox))) + 'px';
+    t.style.top = Math.max(0, Math.min(h - 70, Math.round(e.clientY - oy))) + 'px';
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(n => t.addEventListener(n, () => { dragging = false; }));
+}
+
+/* ---------- 音乐 ---------- */
+window.toggleMusicPlay = () => {
+  if (!bgmAudio.src) { alert('请先上传音乐'); return; }
+  if (isMusicPlaying) { bgmAudio.pause(); isMusicPlaying = false; }
+  else { bgmAudio.play(); isMusicPlaying = true; }
+  updatePlayBtnUI(isMusicPlaying);
+};
+window.replayMusic = () => { if (!bgmAudio.src) return; bgmAudio.currentTime = 0; bgmAudio.play(); isMusicPlaying = true; updatePlayBtnUI(true); };
+window.updateVolume = v => { bgmAudio.volume = v/100; };
+function updatePlayBtnUI(p) { const b = document.getElementById('play-btn'); if (b) b.innerText = p ? '⏸' : '⏯'; }
+
+/* ---------- IndexedDB ---------- */
+function initDB() {
+  return new Promise(r => {
+    try {
+      const q = indexedDB.open('HeartSceneDB_v1', 1);
+      q.onupgradeneeded = e => {
+        const d = e.target.result;
+        if (!d.objectStoreNames.contains('photos')) d.createObjectStore('photos', { keyPath:'id' });
+        if (!d.objectStoreNames.contains('music')) d.createObjectStore('music', { keyPath:'id' });
+      };
+      q.onsuccess = e => { db = e.target.result; r(db); };
+      q.onerror = () => r(null);
+    } catch (e) { r(null); }
+  });
+}
+function savePhotoToDB(b) { if (!db) return null; try { const id = Date.now() + '' + Math.random(); db.transaction('photos','readwrite').objectStore('photos').add({ id, data:b }); return id; } catch (e) { return null; } }
+function loadPhotosFromDB() {
+  if (!db) return Promise.resolve([]);
+  return new Promise(r => { try { db.transaction('photos','readonly').objectStore('photos').getAll().onsuccess = e => r(e.target.result); } catch (e) { r([]); } });
+}
+function deletePhotoFromDB(id) { if (db) db.transaction('photos','readwrite').objectStore('photos').delete(id); }
+function clearPhotosDB() { if (db) db.transaction('photos','readwrite').objectStore('photos').clear(); }
+function saveMusicToDB(b) { if (!db) return; try { db.transaction('music','readwrite').objectStore('music').put({ id:'bgm', data:b }); } catch (e) {} }
+function loadMusicFromDB() {
+  if (!db) return Promise.resolve(null);
+  return new Promise(r => { try { db.transaction('music','readonly').objectStore('music').get('bgm').onsuccess = e => r(e.target.result ? e.target.result.data : null); } catch (e) { r(null); } });
+}
+
+/* ---------- 事件 ---------- */
+function setupEvents() {
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    composer.setSize(window.innerWidth, window.innerHeight);
+    fitScene();
+  });
+  document.getElementById('file-input').addEventListener('change', e => {
+    Array.from(e.target.files).forEach(f => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const base64 = ev.target.result;
+        const id = savePhotoToDB(base64);
+        createPhotoTexture(base64, id);
+      };
+      reader.readAsDataURL(f);
+    });
+  });
+  document.getElementById('music-input').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    saveMusicToDB(f);
+    bgmAudio.src = URL.createObjectURL(f);
+    bgmAudio.play().then(() => { isMusicPlaying = true; updatePlayBtnUI(true); }).catch(console.error);
+  });
+  window.addEventListener('keydown', e => {
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    const k = e.key.toLowerCase(), code = e.code;
+    if (k === 'h') window.toggleUI();
+    if (code === 'Space') { e.preventDefault(); setMode('HEART'); }
+    if (k === 'z') setMode('SCATTER');
+    if (k === 'x') triggerPhotoFocus();
+    if (code === 'ArrowUp') manualRotate.x = -1;
+    if (code === 'ArrowDown') manualRotate.x = 1;
+    if (code === 'ArrowLeft') manualRotate.y = -1;
+    if (code === 'ArrowRight') manualRotate.y = 1;
+  });
+  window.addEventListener('keyup', e => {
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) manualRotate = { x:0, y:0 };
+  });
+  window.addEventListener('pagehide', () => { if (camStream) camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); });
+}
+
+function bindUI() {
+  document.querySelectorAll('.dir-btn').forEach(el => {
+    const dir = el.dataset.dir;
+    if (dir === 'reset') { el.addEventListener('click', () => window.resetRotation()); return; }
+    el.addEventListener('pointerdown', ev => { ev.preventDefault(); window.startRotate(dir); });
+    ['pointerup','pointercancel','pointerleave'].forEach(n => el.addEventListener(n, () => window.stopRotate()));
+  });
+
+  if (IS_MOBILE) {
+    const sheet = document.getElementById('left-sidebar');
+    const bottom = document.querySelector('.bottom-left-panel');
+    if (sheet && bottom) sheet.appendChild(bottom);
+    window.__sheet = open => {
+      if (!sheet) return;
+      sheet.classList.toggle('panel-hidden', !open);
+      window.__sheetOpen = !!open;
+      const btn = document.getElementById('mb-settings');
+      if (btn) btn.style.borderColor = open ? 'rgba(224,169,109,.95)' : 'rgba(224,169,109,.35)';
+    };
+    window.__sheet(false);
+    window.toggleUI = () => window.__sheet(!window.__sheetOpen);
+    document.querySelectorAll('button.elegant-btn').forEach(b => {
+      b.textContent = b.textContent.replace(/\s*[（(]?\s*(SPACE|Space|Z|X)\s*[）)]?\s*$/, '').trim();
+    });
+    document.addEventListener('dblclick', e => e.preventDefault(), { passive:false });
+
+    const surface = document.getElementById('canvas-container');
+    if (surface) {
+      surface.style.touchAction = 'none';
+      const ptrs = new Map(); let pinch = 0;
+      surface.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY }); try { surface.setPointerCapture(e.pointerId); } catch (_) {} });
+      surface.addEventListener('pointermove', e => {
+        const p = ptrs.get(e.pointerId);
+        if (!p) return;
+        const dx = e.clientX - p.x, dy = e.clientY - p.y;
+        p.x = e.clientX; p.y = e.clientY;
+        if (ptrs.size === 1) {
+          STATE.rotation.y += dx * 0.006;
+          STATE.rotation.x = Math.max(-1, Math.min(1, STATE.rotation.x + dy * 0.004));
+          manualRotate = { x:0, y:0 };
+        } else if (ptrs.size === 2) {
+          const a = [...ptrs.values()];
+          const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+          if (pinch) camera.position.z = Math.max(28, Math.min(88, camera.position.z - (d - pinch) * 0.22));
+          pinch = d;
+        }
+      }, { passive:true });
+      const release = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; };
+      ['pointerup','pointercancel','pointerleave'].forEach(n => surface.addEventListener(n, release));
+    }
+    const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    bind('mb-heart', () => setMode('HEART'));
+    bind('mb-scatter', () => setMode('SCATTER'));
+    bind('mb-focus', () => triggerPhotoFocus());
+    bind('mb-gesture', () => toggleGesture());
+    bind('mb-settings', () => window.__sheet && window.__sheet(!window.__sheetOpen));
+    const unlock = () => {
+      if (bgmAudio && bgmAudio.src) bgmAudio.play().then(() => { isMusicPlaying = true; updatePlayBtnUI(true); }).catch(() => {});
+      document.removeEventListener('pointerdown', unlock);
+    };
+    document.addEventListener('pointerdown', unlock);
+  }
+}
+
+/* ---------- 照片库管理 ---------- */
+window.openDeleteManager = async () => {
+  document.getElementById('delete-manager').classList.remove('hidden');
+  const g = document.getElementById('photo-grid');
+  g.innerHTML = '';
+  const ps = await loadPhotosFromDB();
+  if (!ps || !ps.length) { g.innerHTML = '<div style="color:#888">还没有照片</div>'; return; }
+  ps.forEach(p => {
+    const d = document.createElement('div'); d.className = 'photo-item';
+    const i = document.createElement('img'); i.className = 'photo-thumb'; i.src = p.data;
+    const b = document.createElement('div'); b.className = 'delete-x'; b.innerText = 'X';
+    b.onclick = ev => { ev.stopPropagation(); window.confirmDelete(p.id, d); };
+    d.appendChild(i); d.appendChild(b); g.appendChild(d);
+  });
+};
+window.confirmDelete = (id, el) => {
+  deletePhotoFromDB(id);
+  el.remove();
+  const p = particles.find(pa => pa.photoId === id);
+  if (p) { photoGroup.remove(p.mesh); particles.splice(particles.indexOf(p), 1); }
+};
+window.clearAllPhotos = () => {
+  if (!confirm('确定清空所有照片？')) return;
+  clearPhotosDB();
+  particles.filter(p => p.type === 'PHOTO').forEach(p => photoGroup.remove(p.mesh));
+  particles = particles.filter(p => p.type !== 'PHOTO');
+  window.openDeleteManager();
+};
+window.closeDeleteManager = () => document.getElementById('delete-manager').classList.add('hidden');
+
+/* ---------- 摄像头 / 手势（按需启动） ---------- */
+function setCamState(state, detail) {
+  CAM_STATE = state; window.CAM_STATE = state;
+  const dot = document.getElementById('cam-status');
+  if (dot) {
+    const c = state === 'live' ? '#38e07a' : (state === 'requesting' ? '#ffcc00' : '#ff3333');
+    dot.style.background = c; dot.style.boxShadow = '0 0 6px ' + c;
+    dot.classList.toggle('active', state === 'live');
+  }
+  const names = { idle:'摄像头未启动', requesting:'连接中…', live:'已连接', denied:'权限被拒', busy:'被占用', 'no-device':'未找到摄像头', ended:'已断开', error:'异常' };
+  const msg = document.getElementById('cam-msg');
+  if (msg) msg.innerText = detail ? ((names[state] || state) + '：' + detail) : (names[state] || state);
+  const btn = document.getElementById('cam-retry');
+  if (btn) btn.classList.toggle('show', state !== 'live' && state !== 'requesting');
+  refreshHint();
+}
+async function startCamera() {
+  if (camStarting) return false;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setCamState('no-device'); return false; }
+  camStarting = true;
+  try {
+    if (camStream) { camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); camStream = null; }
+    setCamState('requesting');
+    camStream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user', width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:30} }, audio:false });
+    videoElement = document.getElementById('webcam-video');
+    videoElement.srcObject = camStream;
+    await videoElement.play().catch(() => {});
+    renderWebcamPreview();
+    const track = camStream.getVideoTracks()[0];
+    if (track) track.addEventListener('ended', () => setCamState('ended'));
+    document.getElementById('webcam-wrapper').classList.remove('camera-hidden');
+    setCamState('live');
+    return true;
+  } catch (e) {
+    const n = (e && e.name) || '';
+    if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') setCamState('denied', '在地址栏允许摄像头');
+    else if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') setCamState('busy', '关掉其他标签页');
+    else if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') setCamState('no-device');
+    else setCamState('error', n || String(e));
+    return false;
+  } finally { camStarting = false; }
+}
+function renderWebcamPreview() {
+  const c = document.getElementById('webcam-canvas');
+  const x = c.getContext('2d', { willReadFrequently:true });
+  const draw = () => { if (videoElement && videoElement.readyState >= 2) x.drawImage(videoElement, 0, 0, c.width, c.height); requestAnimationFrame(draw); };
+  draw();
+}
+let lastDetect = 0, lastVideoTime = -1;
+async function predictWebcam() {
+  if (videoElement && handLandmarker && videoElement.readyState >= 2 && videoElement.currentTime !== lastVideoTime) {
+    const now = performance.now();
+    if (now - lastDetect >= (IS_MOBILE ? 70 : 33)) {
+      lastDetect = now; lastVideoTime = videoElement.currentTime;
+      try {
+        const r = handLandmarker.detectForVideo(videoElement, now);
+        processGestures(r);
+        refreshHint();
+        document.getElementById('cam-status').classList.toggle('active', r.landmarks.length > 0);
+      } catch (e) { console.warn(e); }
+    }
+  }
+  requestAnimationFrame(predictWebcam);
+}
+function processGestures(r) {
+  if (!r.landmarks || !r.landmarks.length) { STATE.hand.detected = false; return; }
+  STATE.hand.detected = true;
+  const lm = r.landmarks[0];
+  STATE.hand.x = (lm[9].x - 0.5) * 2;
+  STATE.hand.y = (lm[9].y - 0.5) * 2;
+  const pinch = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
+  const open = Math.hypot(lm[12].x - lm[0].x, lm[12].y - lm[0].y);
+  if (STATE.mode === 'FOCUS') { if (pinch > 0.1) setMode('SCATTER'); return; }
+  if (pinch < 0.05) triggerPhotoFocus();
+  else if (open > 0.4) setMode('SCATTER');
+  else if (open < 0.2) setMode('HEART');
+}
+window.toggleGesture = async () => {
+  const btn = document.getElementById('gesture-btn');
+  if (handLandmarker) {
+    const hidden = document.getElementById('webcam-wrapper').classList.toggle('camera-hidden');
+    STATE.cameraVisible = !hidden;
+    document.getElementById('webcam-wrapper').style.opacity = hidden ? '0' : '1';
+    return;
+  }
+  if (btn) btn.innerText = '✋ 加载中…';
+  try {
+    const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision');
+    const ok = await startCamera();
+    if (!ok) { if (btn) btn.innerText = '✋ 开启手势'; return; }
+    const fileset = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm');
+    const opts = d => ({
+      baseOptions: { modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate:d },
+      runningMode:'VIDEO', numHands:1
+    });
+    try { handLandmarker = await HandLandmarker.createFromOptions(fileset, opts('GPU')); }
+    catch (e) { handLandmarker = await HandLandmarker.createFromOptions(fileset, opts('CPU')); }
+    if (btn) btn.innerText = '✋ 手势已开';
+    predictWebcam();
+  } catch (e) {
+    console.warn('gesture init failed', e);
+    if (btn) btn.innerText = '✋ 开启手势';
+    setCamState('error', '手势模型加载失败');
+  }
+};
+document.getElementById('cam-retry').addEventListener('click', () => {
+  if (handLandmarker) startCamera(); else window.toggleGesture();
+});
+
+/* 启动 */
+init();
+</script>
+</body></html>
