@@ -1,2 +1,3 @@
-# heart-particle
-Heart · 粒子爱心交互页 (three.js)
+# Heart · 粒子爱心交互页
+
+Three.js 单文件页面：粒子爱心 / 心跳脉冲 / 聚合·散开·聚焦三态 / 玻璃拟态 UI / 手势识别（按需开启）。
