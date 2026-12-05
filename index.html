@@ -92,6 +92,9 @@ input[type="color"]{-webkit-appearance:none;border:none;width:30px;height:20px;c
 #cam-status{position:absolute;bottom:5px;right:5px;width:6px;height:6px;background:#550008;border-radius:50%;box-shadow:0 0 4px #ff2038;z-index:30;transition:.2s}
 #cam-status.active{background:#38e07a;box-shadow:0 0 6px #38e07a}
 #cam-msg{position:absolute;left:0;right:0;bottom:0;padding:2px 4px;font-size:9px;line-height:1.25;color:#f0c9a4;background:linear-gradient(transparent,rgba(0,0,0,.85));text-align:center;pointer-events:none}
+#cam-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.07);z-index:32;display:none}
+#cam-bar.show{display:block}
+#cam-bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c8894a,#ffd9a8);transition:width .25s ease}
 .cam-retry{position:absolute;top:3px;left:3px;display:none;padding:2px 7px;font-size:10px;color:#1a0d10;background:var(--accent);border:none;border-radius:3px;cursor:pointer;z-index:31;font-family:inherit}
 .cam-retry.show{display:block}
 
@@ -229,6 +232,7 @@ input[type="color"]{-webkit-appearance:none;border:none;width:30px;height:20px;c
     <canvas id="webcam-canvas" width="320" height="240"></canvas>
     <div id="cam-status"></div>
     <div id="cam-msg">摄像头未启动</div>
+    <div id="cam-bar"><i></i></div>
     <button id="cam-retry" class="cam-retry">重试</button>
   </div>
   <video id="webcam-video" autoplay playsinline muted></video>
@@ -1158,6 +1162,7 @@ let gestureInit = false;
    原来只走 storage.googleapis.com，国内网络经常 SSL 中断/卡住，
    表现为相机秒开、模型进度停在个位数再也没下文。 */
 const MODEL_HOSTS = [
+  'https://gcore.jsdelivr.net/gh/shuai331/heart-particle@main/hand_landmarker.task',
   './hand_landmarker.task',
   'https://cdn.jsdelivr.net/gh/shuai331/heart-particle@main/hand_landmarker.task',
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
@@ -1168,27 +1173,32 @@ const withTimeout = (p, ms, label) => Promise.race([
   new Promise((_, rej) => setTimeout(() => rej(new Error(label + ' 超时')), ms))
 ]);
 
-function downloadWithProgress(url, onProgress, timeoutMs) {
+/* 无进度超时（idle timeout）：8 秒收不到新字节就换下一个源，
+   比"整段超时"合理——慢源不会一直霸占，快源能马上接手。 */
+function downloadWithProgress(url, onProgress, idleMs = 8000) {
   return new Promise((resolve, reject) => {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} reject(new Error('连接超时')); }, timeoutMs);
-    fetch(url, { signal: ctrl.signal, cache: 'force-cache' })
+    let idle = setTimeout(() => { try { ctrl.abort(); } catch (e) {} reject(new Error('无进度')); }, idleMs);
+    const bump = () => { clearTimeout(idle); idle = setTimeout(() => { try { ctrl.abort(); } catch (e) {} reject(new Error('无进度')); }, idleMs); };
+    const done = (fn, v) => { clearTimeout(idle); fn(v); };
+    fetch(url, { signal: ctrl.signal })
       .then(res => {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const total = parseInt(res.headers.get('content-length') || '0', 10);
         if (!res.body || !res.body.getReader) return res.blob();
         const reader = res.body.getReader();
         const chunks = []; let got = 0;
-        const pump = () => reader.read().then(({ done, value }) => {
-          if (done) return new Blob(chunks, { type: 'application/octet-stream' });
-          got += value.length; chunks.push(value);
+        bump();
+        const pump = () => reader.read().then(({ done: fin, value }) => {
+          if (fin) return new Blob(chunks, { type: 'application/octet-stream' });
+          got += value.length; chunks.push(value); bump();
           if (onProgress && total) onProgress(got / total);
           return pump();
         });
         return pump();
       })
-      .then(blob => { clearTimeout(timer); resolve(blob); })
-      .catch(err => { clearTimeout(timer); reject(err); });
+      .then(blob => done(resolve, blob))
+      .catch(err => done(reject, err));
   });
 }
 
@@ -1198,18 +1208,20 @@ async function fetchModelBlob(onProgress) {
   let cache = null;
   try { cache = await caches.open('heart-hand-model-v1'); } catch (e) {}
   if (cache) {
-    try {
-      const hit = await cache.match(MODEL_URL);
-      if (hit) { onProgress && onProgress(1); return await hit.blob(); }
-    } catch (e) {}
+    for (const k of MODEL_HOSTS) {
+      try {
+        const hit = await cache.match(k);
+        if (hit) { onProgress && onProgress(1, '已缓存'); return await hit.blob(); }
+      } catch (e) {}
+    }
   }
   let lastErr = null;
   for (let i = 0; i < MODEL_HOSTS.length; i++) {
     try {
       const blob = await downloadWithProgress(
         MODEL_HOSTS[i],
-        p => { if (onProgress) onProgress((i + p) / MODEL_HOSTS.length); },
-        45000
+        p => { if (onProgress) onProgress((i + p) / MODEL_HOSTS.length, (i + 1) + '/' + MODEL_HOSTS.length); },
+        8000
       );
       if (blob && blob.size > 1000000) {
         if (cache) { try { await cache.put(MODEL_URL, new Response(blob)); } catch (e) {} }
@@ -1247,9 +1259,17 @@ window.toggleGesture = async () => {
       25000, 'WASM'
     );
 
-    const blob = await withTimeout(fetchModelBlob(r => {
-      if (btn) btn.innerText = '✋ 模型 ' + Math.round(r * 100) + '%';
-    }), 120000, '模型下载');
+    const bar = document.getElementById('cam-bar');
+    const setBar = p => {
+      if (!bar) return;
+      bar.classList.add('show');
+      bar.firstElementChild.style.width = Math.max(0, Math.min(1, p)) * 100 + '%';
+    };
+    const blob = await withTimeout(fetchModelBlob((r, src) => {
+      setBar(r);
+      if (btn) btn.innerText = '✋ 模型 ' + Math.round(r * 100) + '%' + (src ? ' · ' + src : '');
+    }), 180000, '模型下载');
+    if (bar) setTimeout(() => bar.classList.remove('show'), 600);
     blobUrl = URL.createObjectURL(blob);
     if (btn) btn.innerText = '✋ 模型编译…';
 
@@ -1271,6 +1291,8 @@ window.toggleGesture = async () => {
     console.warn('gesture init failed', e);
     gestureInit = false;
     if (btn) btn.innerText = '✋ 重试手势';
+    const bar = document.getElementById('cam-bar');
+    if (bar) bar.classList.remove('show');
     setCamState('error', (e && e.message) ? e.message : '手势模型加载失败');
   } finally {
     if (blobUrl) setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }, 30000);
