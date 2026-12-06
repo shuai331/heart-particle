@@ -1155,13 +1155,28 @@ async function startCamera() {
     return false;
   } finally { camStarting = false; }
 }
+/* 帧驱动：优先挂在视频自身的帧回调上（不受合成器/后台节流影响），不支持时退化到定时器。
+   之前统一用 requestAnimationFrame，浏览器一旦把 rAF 节流到 1fps（窗口被遮挡、后台、部分内核），
+   预览和手势检测就一起变成 1fps，表现是“相机开了但手势怎么都不动”。 */
+function nextVideoFrame(fn) {
+  // 用定时器而不是 rAF / requestVideoFrameCallback：定时器不受合成器节流影响，
+  // 视频元素被隐藏时 requestVideoFrameCallback 也可能迟迟不回调，只有 timer 最稳。
+  setTimeout(fn, 33);
+}
+let previewOn = false;
 function renderWebcamPreview() {
+  if (previewOn) return;
+  previewOn = true;
   const c = document.getElementById('webcam-canvas');
   const x = c.getContext('2d', { willReadFrequently:true });
-  const draw = () => { if (videoElement && videoElement.readyState >= 2) x.drawImage(videoElement, 0, 0, c.width, c.height); requestAnimationFrame(draw); };
+  const draw = () => {
+    if (!previewOn) return;
+    if (videoElement && videoElement.readyState >= 2) x.drawImage(videoElement, 0, 0, c.width, c.height);
+    nextVideoFrame(draw);
+  };
   draw();
 }
-let lastDetect = 0, lastVideoTime = -1;
+let lastDetect = 0, lastVideoTime = -1, detOn = false;
 let fpsSamples = [], lastStatusAt = 0, lastHandAt = 0, detErr = null;
 window.__handDebug = { frames: 0, hands: 0, t: 0, fps: 0 };
 function updateHandStatus(now) {
@@ -1176,6 +1191,7 @@ function updateHandStatus(now) {
   else { msg.style.color = '#f0c9a4'; msg.innerText = '没看到手 · ' + fps + 'fps'; }
 }
 async function predictWebcam() {
+  if (!detOn) return;
   if (videoElement && handLandmarker && videoElement.readyState >= 2 && videoElement.currentTime !== lastVideoTime) {
     const now = performance.now();
     if (now - lastDetect >= (IS_MOBILE ? 70 : 33)) {
@@ -1200,7 +1216,7 @@ async function predictWebcam() {
   }
   const now2 = performance.now();
   if (now2 - lastStatusAt > 700) { lastStatusAt = now2; updateHandStatus(now2); }
-  requestAnimationFrame(predictWebcam);
+  nextVideoFrame(predictWebcam);
 }
 function processGestures(r) {
   if (!r.landmarks || !r.landmarks.length) { STATE.hand.detected = false; return; }
@@ -1340,6 +1356,7 @@ window.toggleGesture = async () => {
     }
     if (btn) btn.innerText = '✋ 手势已开';
     setCamState('live', '把手放进画面 20-30cm');
+    detOn = true;
     predictWebcam();
     // 看门狗：相机开着却一帧都没检测过，说明这个内核不给隐藏 video 解码
     setTimeout(() => {
