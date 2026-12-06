@@ -1274,11 +1274,11 @@ window.toggleGesture = async () => {
     if (btn) btn.innerText = '✋ 模型编译…';
 
     const opts = (path, delegate) => ({ baseOptions: { modelAssetPath: path, delegate }, runningMode: 'VIDEO', numHands: 1 });
-    // CPU 优先：兼容性最好；GPU 只在 CPU 失败时兜底
-    try { handLandmarker = await withTimeout(HandLandmarker.createFromOptions(fileset, opts(blobUrl, 'CPU')), 60000, '模型初始化'); }
+    // GPU 优先（快很多）；失败再退回 CPU
+    try { handLandmarker = await withTimeout(HandLandmarker.createFromOptions(fileset, opts(blobUrl, 'GPU')), 30000, '模型初始化'); }
     catch (e1) {
-      console.warn('CPU delegate 失败，改用 GPU 兜底', e1);
-      handLandmarker = await withTimeout(HandLandmarker.createFromOptions(fileset, opts(blobUrl, 'GPU')), 60000, '模型初始化(GPU)');
+      console.warn('GPU delegate 失败，退回 CPU', e1);
+      handLandmarker = await withTimeout(HandLandmarker.createFromOptions(fileset, opts(blobUrl, 'CPU')), 60000, '模型初始化(CPU)');
     }
     if (btn) btn.innerText = '✋ 手势已开';
     setCamState('live', '把手放进画面 20-30cm');
