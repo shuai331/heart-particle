@@ -208,7 +208,7 @@ input[type="color"]{-webkit-appearance:none;border:none;width:30px;height:20px;c
         <button class="elegant-btn" style="flex:1" onclick="setMode('HEART')">聚合 Space</button>
         <button class="elegant-btn" style="flex:1" onclick="setMode('SCATTER')">散开 Z</button>
       </div>
-      <button class="elegant-btn" onclick="triggerPhotoFocus()" style="margin-top:4px">聚焦照片 X</button>
+      <button class="elegant-btn" onclick="triggerPhotoFocus()" style="margin-top:4px">抓取照片 X</button>
       <div class="control-row" style="margin-top:6px"><span class="control-label">旋转速度</span><input type="range" min="0.1" max="5" step="0.1" value="1.2" oninput="updateRotationSpeed(this.value)"></div>
       <div class="direction-pad">
         <div class="dir-btn" data-dir="left">◀</div>
@@ -247,7 +247,7 @@ input[type="color"]{-webkit-appearance:none;border:none;width:30px;height:20px;c
   <div id="mobile-bar">
     <button class="mbtn" id="mb-heart"><b>❤</b><span>聚合</span></button>
     <button class="mbtn" id="mb-scatter"><b>✦</b><span>散开</span></button>
-    <button class="mbtn" id="mb-focus"><b>🖼</b><span>聚焦</span></button>
+    <button class="mbtn" id="mb-focus"><b>🖼</b><span>抓取</span></button>
     <button class="mbtn" id="mb-gesture"><b>✋</b><span>手势</span></button>
     <button class="mbtn" id="mb-settings"><b>⚙</b><span>设置</span></button>
   </div>
@@ -447,15 +447,17 @@ function photoRingWorld(i, n) {
   return camera.position.clone().addScaledVector(dir, (IS_MOBILE ? 47 : 41) + (i % 3) * 2);
 }
 /* ---------- 粒子 ---------- */
-/* 相纸尺寸：最长边 2.6 单位、四周留白 0.24（约 9%），与参考站的拍立得相纸比例一致 */
+/* 相纸尺寸：最长边 2.6 单位、四周留白 0.24（约 9%）、底部 0.46，与参考站的拍立得比例一致 */
 const PHOTO_BASE = 2.6;
 const PHOTO_MAT = 0.24;
+const PHOTO_MAT_BOTTOM = 0.38;
 /* 聚焦尺寸按可视范围反算（对齐参考站：整张相纸约占屏高 1/4~1/3，居中，不铺满画面） */
 function focusScale(p) {
   const dist = IS_MOBILE ? 13.5 : 14.5;
   const vH = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const vW = vH * (window.innerWidth / Math.max(1, window.innerHeight));
-  const h = (p.h || PHOTO_BASE) + PHOTO_MAT * 2, w = (p.w || PHOTO_BASE) + PHOTO_MAT * 2;
+  const h = p.cardH || (PHOTO_BASE + PHOTO_MAT + PHOTO_MAT_BOTTOM);
+  const w = p.cardW || (PHOTO_BASE + PHOTO_MAT * 2);
   const hf = IS_MOBILE ? 0.28 : 0.25, wf = 0.62;
   return Math.min(hf * vH / h, wf * vW / w) / Math.max(0.35, SCENE_K);
 }
@@ -503,6 +505,14 @@ class Particle {
         const dir = new THREE.Vector3();
         camera.getWorldDirection(dir);
         const wp = camera.position.clone().addScaledVector(dir, dist);
+        // 抓手：手掌在画面里左右上下移动时，被抓起来的那张照片跟着走（幅度约一张卡宽）
+        if (STATE.hand.detected) {
+          const hx = Math.max(-1, Math.min(1, STATE.hand.x));
+          const hy = Math.max(-1, Math.min(1, STATE.hand.y));
+          wp.x += hx * 1.7;
+          wp.y -= hy * 1.3;
+          wp.z -= Math.abs(hx) * 0.6 + Math.abs(hy) * 0.4;   // 手往边上走时略微靠近镜头，像拿在手里
+        }
         target = wp.applyMatrix4(new THREE.Matrix4().copy(mainGroup.matrixWorld).invert());
       } else target = this.posScatter;
     }
@@ -666,25 +676,46 @@ function createPhotoTexture(b, id) {
 }
 let PHOTO_SCATTER_DIST = IS_MOBILE ? 34 : 32;
 let photoSlotSeq = 0;
+/* 相纸底纹投影：一张径向渐变贴图复用给所有照片 */
+let _shadowTex = null;
+function shadowTexture() {
+  if (_shadowTex) return _shadowTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+  g.addColorStop(0, 'rgba(0,0,0,0.62)');
+  g.addColorStop(0.52, 'rgba(0,0,0,0.32)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  _shadowTex = new THREE.CanvasTexture(c);
+  return _shadowTex;
+}
 function addPhoto(t, id, o) {
   const aspect = o.width/o.height;
   let w = PHOTO_BASE, h = PHOTO_BASE;
   if (aspect > 1) h = w/aspect; else w = h*aspect;
-  // 相纸：米色哑光厚边 + 0.09 的实体厚度，没有自发光，不会被泛光糊成一圈白光
+  // 拍立得比例：四周留白 0.24，底部再宽一档（0.46），像真的相纸
+  const fw = w + PHOTO_MAT*2, fh = h + PHOTO_MAT + PHOTO_MAT_BOTTOM;
   const frame = new THREE.Mesh(
-    new THREE.BoxGeometry(w + PHOTO_MAT*2, h + PHOTO_MAT*2, 0.09),
-    new THREE.MeshStandardMaterial({ color:0xd9c39b, metalness:0.12, roughness:0.78, envMapIntensity:0.4 })
+    new THREE.BoxGeometry(fw, fh, 0.10),
+    new THREE.MeshStandardMaterial({ color:0xdcc6a2, metalness:0.10, roughness:0.80, envMapIntensity:0.42 })
   );
   const pm = new THREE.MeshBasicMaterial({ map:t, toneMapped:false });
-  pm.color.setRGB(0.87,0.87,0.87);
+  pm.color.setRGB(0.88,0.88,0.88);
   const photo = new THREE.Mesh(new THREE.PlaneGeometry(w,h), pm);
-  photo.position.z = 0.055;
+  photo.position.set(0, (PHOTO_MAT_BOTTOM - PHOTO_MAT)/2, 0.056);
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(fw*1.45, fh*1.45),
+    new THREE.MeshBasicMaterial({ map:shadowTexture(), transparent:true, opacity:0.62, depthWrite:false, color:0x120a0d })
+  );
+  shadow.position.set(0.10, -0.34, -0.07);
   const g = new THREE.Group();
-  g.add(frame); g.add(photo);
+  g.add(shadow); g.add(frame); g.add(photo);
   photoGroup.add(g);
   const p = new Particle(g, 'PHOTO');
   p.photoId = id; p.texture = t;
   p.w = w; p.h = h;
+  p.cardW = fw; p.cardH = fh;
   p.slot = photoSlotSeq++;   // 散开态用哪一格
   if (id === 'default') {
     // 首屏照片放在右侧、爱心轮廓之外：左边是面板，中间是主体
@@ -844,7 +875,7 @@ window.resetRotation = () => { STATE.rotation = { x:0, y:0 }; if (STATE.mode !==
 /* ---------- 提示 ---------- */
 function camHint() {
   switch (CAM_STATE) {
-    case 'live': return STATE.hand.detected ? ' · 手势识别中' : ' · 等待手势（20-30cm）';
+    case 'live': return STATE.hand.detected ? ' · 手势识别中：张开=散开 握拳=聚合 捏合=抓取' : ' · 等待手势（20-30cm：张开 / 握拳 / 捏合）';
     case 'requesting': return ' · 摄像头连接中…';
     case 'denied': return ' · 权限被拒：点『重试』';
     case 'busy': return ' · 被其他页面占用：关掉后重试';
@@ -857,7 +888,7 @@ function camHint() {
 function refreshHint() {
   const hint = document.getElementById('gesture-hint');
   if (!hint) return;
-  const name = STATE.mode === 'HEART' ? '聚合（爱心）' : (STATE.mode === 'SCATTER' ? '散开（星云）' : '聚焦照片');
+  const name = STATE.mode === 'HEART' ? '聚合（爱心）' : (STATE.mode === 'SCATTER' ? '散开（星云）' : '抓取照片');
   const tip = IS_MOBILE ? ' · 拖动旋转 / 双指缩放' : '';
   const txt = '状态：' + name + tip + camHint();
   if (hint.innerText !== txt) hint.innerText = txt;
