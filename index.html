@@ -531,7 +531,7 @@ class Particle {
     let s = this.baseScale;
     if (mode === 'FOCUS') {
       if (this.mesh === ft) s = focusScale(this);
-      else s = this.baseScale*0.8;
+      else s = this.baseScale*0.55;
     }
     this.mesh.scale.lerp(new THREE.Vector3(s,s,s), 6*dt);
   }
