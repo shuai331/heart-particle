@@ -142,8 +142,8 @@ input[type="color"]{-webkit-appearance:none;border:none;width:30px;height:20px;c
   #gesture-hint{bottom:calc(70px + env(safe-area-inset-bottom));font-size:11px}
   #webcam-wrapper{top:calc(6px + env(safe-area-inset-top));left:6px;right:auto;bottom:auto;width:92px;height:69px}
   #photo-grid{width:92%!important}
-  #mobile-bar{display:flex;position:fixed;left:6px;right:6px;bottom:calc(6px + env(safe-area-inset-bottom));gap:6px;z-index:60}
-  .mbtn{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:58px;border-radius:12px;border:1px solid rgba(224,169,109,.35);background:rgba(18,12,16,.82);color:#f0c9a4;font-size:11px;letter-spacing:1px;backdrop-filter:blur(12px);padding:0;font-family:inherit}
+  #mobile-bar{display:flex;position:fixed;left:6px;right:6px;bottom:calc(6px + env(safe-area-inset-bottom));gap:6px;z-index:60;pointer-events:auto}
+  .mbtn{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:58px;border-radius:12px;border:1px solid rgba(224,169,109,.35);background:rgba(18,12,16,.82);color:#f0c9a4;font-size:11px;letter-spacing:1px;backdrop-filter:blur(12px);padding:0;font-family:inherit;pointer-events:auto;cursor:pointer}
   .mbtn b{font-size:19px;font-weight:400;line-height:1}
   .mbtn:active{background:rgba(224,169,109,.24);color:#fff}
   #mobile-bar.hidden{display:none!important}
@@ -1168,6 +1168,7 @@ const MODEL_HOSTS = [
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
 ];
 const MODEL_URL = MODEL_HOSTS[0];
+const MODEL_BYTES = 7819105; // 固定字节数：不信任 content-length（重定向/压缩会让它失真，进度就乱跳）
 const withTimeout = (p, ms, label) => Promise.race([
   p,
   new Promise((_, rej) => setTimeout(() => rej(new Error(label + ' 超时')), ms))
@@ -1184,7 +1185,6 @@ function downloadWithProgress(url, onProgress, idleMs = 8000) {
     fetch(url, { signal: ctrl.signal })
       .then(res => {
         if (!res.ok) throw new Error('HTTP ' + res.status);
-        const total = parseInt(res.headers.get('content-length') || '0', 10);
         if (!res.body || !res.body.getReader) return res.blob();
         const reader = res.body.getReader();
         const chunks = []; let got = 0;
@@ -1192,7 +1192,7 @@ function downloadWithProgress(url, onProgress, idleMs = 8000) {
         const pump = () => reader.read().then(({ done: fin, value }) => {
           if (fin) return new Blob(chunks, { type: 'application/octet-stream' });
           got += value.length; chunks.push(value); bump();
-          if (onProgress && total) onProgress(got / total);
+          if (onProgress) onProgress(Math.min(1, got / MODEL_BYTES));
           return pump();
         });
         return pump();
@@ -1223,7 +1223,7 @@ async function fetchModelBlob(onProgress) {
         p => { if (onProgress) onProgress((i + p) / MODEL_HOSTS.length, (i + 1) + '/' + MODEL_HOSTS.length); },
         8000
       );
-      if (blob && blob.size > 1000000) {
+      if (blob && blob.size >= MODEL_BYTES * 0.995) {
         if (cache) { try { await cache.put(MODEL_URL, new Response(blob)); } catch (e) {} }
         return blob;
       }
