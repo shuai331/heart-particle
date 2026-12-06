@@ -426,8 +426,8 @@ function createCore() {
 }
 
 /* 散开态：照片钉在画面的安全区里（避开左侧面板和顶部标题），星云在背后转 */
-const PHOTO_SLOTS_D = [[0.60,0.30],[0.72,-0.30],[0.42,-0.62],[-0.40,0.44],[-0.46,-0.52],[0.20,0.56]];
-const PHOTO_SLOTS_M = [[0.38,0.10],[0.36,-0.36],[-0.36,0.32],[-0.28,-0.56],[0.52,-0.04],[-0.05,-0.08]];
+const PHOTO_SLOTS_D = [[-0.55,0.55],[0.62,0.52],[-0.60,0.02],[0.68,-0.10],[-0.42,-0.55],[0.34,-0.60]];
+const PHOTO_SLOTS_M = [[-0.42,0.52],[0.44,0.42],[-0.52,0.05],[0.54,-0.20],[-0.34,-0.45],[0.28,-0.52]];
 function photoSlotWorld(i, dist) {
   const tbl = IS_MOBILE ? PHOTO_SLOTS_M : PHOTO_SLOTS_D;
   const sl = tbl[i % tbl.length];
@@ -657,7 +657,7 @@ function createPhotoTexture(b, id) {
   img.onerror = () => console.warn('photo decode failed', id);
   img.src = b;
 }
-let PHOTO_SCATTER_DIST = 26;
+let PHOTO_SCATTER_DIST = IS_MOBILE ? 34 : 26;
 let photoSlotSeq = 0;
 function addPhoto(t, id, o) {
   const aspect = o.width/o.height;
