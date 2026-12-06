@@ -426,7 +426,7 @@ function createCore() {
 }
 
 /* 散开态：照片钉在画面的安全区里（避开左侧面板和顶部标题），星云在背后转 */
-const PHOTO_SLOTS_D = [[-0.46,0.55],[0.62,0.52],[-0.60,0.02],[0.68,-0.10],[-0.42,-0.55],[0.34,-0.60]];
+const PHOTO_SLOTS_D = [[-0.46,0.55],[0.62,0.52],[-0.50,0.02],[0.68,-0.10],[-0.40,-0.55],[0.34,-0.60]];
 const PHOTO_SLOTS_M = [[-0.50,0.52],[0.50,0.44],[-0.46,0.02],[0.54,0.00],[-0.38,-0.48],[0.42,-0.52]];
 function photoSlotWorld(i, dist) {
   const tbl = IS_MOBILE ? PHOTO_SLOTS_M : PHOTO_SLOTS_D;
@@ -437,14 +437,14 @@ function photoSlotWorld(i, dist) {
 }
 /* 聚合态：照片落在爱心四周的固定格位，避开左侧面板与顶部标题，张数再多也不叠在一起 */
 let PHOTO_N = 1;
-const PHOTO_HEART_D = [[-0.52,0.42],[0.58,0.40],[-0.60,-0.05],[0.78,0.02],[-0.44,-0.55],[0.48,-0.55],[0.20,-0.62],[-0.16,-0.64]];
+const PHOTO_HEART_D = [[-0.42,0.44],[0.52,0.42],[-0.50,-0.06],[0.68,-0.02],[-0.36,-0.52],[0.44,-0.50],[0.16,-0.60],[-0.16,-0.62]];
 const PHOTO_HEART_M = [[-0.62,0.40],[0.62,0.38],[-0.72,0.02],[0.72,0.00],[-0.56,-0.40],[0.56,-0.40],[-0.20,-0.58],[0.24,-0.56]];
 function photoRingWorld(i, n) {
   const tbl = IS_MOBILE ? PHOTO_HEART_M : PHOTO_HEART_D;
   const sl = tbl[(i % tbl.length + tbl.length) % tbl.length];
   const v = new THREE.Vector3(sl[0], sl[1], 0.5).unproject(camera);
   const dir = v.sub(camera.position).normalize();
-  return camera.position.clone().addScaledVector(dir, (IS_MOBILE ? 47 : 33) + (i % 3) * 2);
+  return camera.position.clone().addScaledVector(dir, (IS_MOBILE ? 47 : 41) + (i % 3) * 2);
 }
 /* ---------- 粒子 ---------- */
 /* 聚焦尺寸按可视范围反算：高度约占屏高 54%、宽度不超过 74%，不靠拍脑袋的数字 */
