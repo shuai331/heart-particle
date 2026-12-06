@@ -1224,12 +1224,15 @@ function processGestures(r) {
   const lm = r.landmarks[0];
   STATE.hand.x = (lm[9].x - 0.5) * 2;
   STATE.hand.y = (lm[9].y - 0.5) * 2;
-  const pinch = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
-  const open = Math.hypot(lm[12].x - lm[0].x, lm[12].y - lm[0].y);
+  const pinch = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);       // 拇指尖 ↔ 食指尖
+  const open = Math.hypot(lm[12].x - lm[0].x, lm[12].y - lm[0].y);      // 中指尖 ↔ 手腕
+  const ringOpen = Math.hypot(lm[16].x - lm[0].x, lm[16].y - lm[0].y);  // 无名指尖 ↔ 手腕
   if (STATE.mode === 'FOCUS') { if (pinch > 0.1) setMode('SCATTER'); return; }
-  if (pinch < 0.05) triggerPhotoFocus();
-  else if (open > 0.4) setMode('SCATTER');
-  else if (open < 0.2) setMode('HEART');
+  /* 握拳时拇指和食指本来就贴住，pinch 也会很小；必须再看无名指是否伸出，
+     否则“握拳=聚合”会被误判成“捏合=聚焦”，页面会自己乱跳。 */
+  if (pinch < 0.05 && ringOpen > 0.3) triggerPhotoFocus();
+  else if (open > 0.42) setMode('SCATTER');
+  else if (open < 0.2 && ringOpen < 0.3) setMode('HEART');
 }
 let gestureInit = false;
 /* 模型源按顺序尝试：本站自托管 → jsDelivr → Google。
