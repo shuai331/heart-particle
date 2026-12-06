@@ -426,7 +426,7 @@ function createCore() {
 }
 
 /* 散开态：照片钉在画面的安全区里（避开左侧面板和顶部标题），星云在背后转 */
-const PHOTO_SLOTS_D = [[-0.55,0.55],[0.62,0.52],[-0.60,0.02],[0.68,-0.10],[-0.42,-0.55],[0.34,-0.60]];
+const PHOTO_SLOTS_D = [[-0.46,0.55],[0.62,0.52],[-0.60,0.02],[0.68,-0.10],[-0.42,-0.55],[0.34,-0.60]];
 const PHOTO_SLOTS_M = [[-0.42,0.52],[0.44,0.42],[-0.52,0.05],[0.54,-0.20],[-0.34,-0.45],[0.28,-0.52]];
 function photoSlotWorld(i, dist) {
   const tbl = IS_MOBILE ? PHOTO_SLOTS_M : PHOTO_SLOTS_D;
@@ -439,7 +439,7 @@ function photoSlotWorld(i, dist) {
 let PHOTO_N = 1;
 function photoRingWorld(i, n) {
   const total = Math.max(1, n);
-  const ang = (i % total) / total * Math.PI * 2 - Math.PI / 3;
+  const ang = total === 1 ? Math.PI / 6 : (i % total) / total * Math.PI * 2 - Math.PI / 3;
   const rx = IS_MOBILE ? 0.68 : 0.58, ry = IS_MOBILE ? 0.55 : 0.68;
   const v = new THREE.Vector3(Math.cos(ang) * rx, Math.sin(ang) * ry, 0.5).unproject(camera);
   const dir = v.sub(camera.position).normalize();
